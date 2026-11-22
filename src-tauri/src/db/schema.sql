@@ -131,6 +131,13 @@ CREATE TABLE IF NOT EXISTS held_bill_items (
     quantity INTEGER NOT NULL CHECK (quantity >= 1)
 );
 
+CREATE TABLE IF NOT EXISTS held_bill_recalls (
+    held_bill_id TEXT PRIMARY KEY,
+    cashier_id TEXT NOT NULL REFERENCES users(id),
+    terminal_name TEXT NOT NULL,
+    recall_json TEXT NOT NULL
+);
+
 -- 8. Sesi Shift Kasir (Cashier Shift)
 CREATE TABLE IF NOT EXISTS cashier_shifts (
     id TEXT PRIMARY KEY,
@@ -154,6 +161,11 @@ CREATE TABLE IF NOT EXISTS cashier_shifts (
 
 CREATE INDEX IF NOT EXISTS idx_shifts_terminal_status ON cashier_shifts(terminal_name, status);
 CREATE INDEX IF NOT EXISTS idx_shifts_cashier ON cashier_shifts(cashier_id, opened_at DESC);
+
+CREATE TABLE IF NOT EXISTS shift_closing_reports (
+    shift_id TEXT PRIMARY KEY REFERENCES cashier_shifts(id),
+    report_json TEXT NOT NULL
+);
 
 -- 9. Mutasi Kas Operasional Laci (Cash Movement)
 CREATE TABLE IF NOT EXISTS cash_movements (

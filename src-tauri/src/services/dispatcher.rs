@@ -2,7 +2,7 @@ use crate::config::{detect_local_lan_ips, LocalConfig, PrinterConfig, TerminalMo
 use crate::db::Database;
 use crate::error::{AppError, AppResult};
 use crate::lan::client::RemoteHttpClient;
-use crate::lan::server::spawn_lan_server;
+use crate::lan::{server::spawn_lan_server, tls::LanTlsIdentity};
 use crate::models::{
     ApproveStockAdjustmentRequest, AuditLog, AuthSession, CashMovement, CashMovementRequest,
     CashierShift, CloseShiftRequest, CommitOpnameSessionRequest, CreateHeldBillRequest,
@@ -19,6 +19,7 @@ use crate::models::{
 };
 use crate::services::auth_service::{now_unix_ts, SESSION_TTL_SECONDS};
 use crate::services::core_service::CoreService;
+use crate::services::permissions::{Permission, require_permission};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -136,13 +137,17 @@ impl BackendDispatcher {
         }
 
         let bind_addr = format!("0.0.0.0:{}", cfg.server_bind_port);
-        match spawn_lan_server(
-            self.core.clone(),
-            cfg.terminal_name.clone(),
-            &bind_addr,
-        )
-        .await
-        {
+        let server = async {
+            let identity = LanTlsIdentity::load_or_create(&self.app_data_dir)?;
+            spawn_lan_server(
+                self.core.clone(),
+                cfg.terminal_name.clone(),
+                &bind_addr,
+                identity.server_config().await?,
+            )
+            .await
+        };
+        match server.await {
             Ok((_addr, handle)) => {
                 *guard = Some(handle);
                 if let Ok(mut err_guard) = self.lan_bind_error.write() {
@@ -163,15 +168,16 @@ impl BackendDispatcher {
         }
     }
 
-    fn remote_client(&self, cfg: &LocalConfig) -> RemoteHttpClient {
+    fn remote_client(&self, cfg: &LocalConfig) -> AppResult<RemoteHttpClient> {
         if let Ok(guard) = self.remote_client_cache.read() {
             if let Some((cached_cfg, client)) = guard.as_ref() {
                 if cached_cfg.client_target_ip == cfg.client_target_ip
                     && cached_cfg.client_target_port == cfg.client_target_port
                     && cached_cfg.pairing_code == cfg.pairing_code
+                    && cached_cfg.lan_certificate == cfg.lan_certificate
                     && cached_cfg.terminal_name == cfg.terminal_name
                 {
-                    return client.clone();
+                    return Ok(client.clone());
                 }
             }
         }
@@ -181,13 +187,14 @@ impl BackendDispatcher {
             cfg.client_target_port,
             &cfg.pairing_code,
             &cfg.terminal_name,
-        );
+            &cfg.lan_certificate,
+        )?;
 
         if let Ok(mut guard) = self.remote_client_cache.write() {
             *guard = Some((cfg.clone(), new_client.clone()));
         }
 
-        new_client
+        Ok(new_client)
     }
 
     fn require_local_session(&self) -> AppResult<AuthSession> {
@@ -250,7 +257,8 @@ impl BackendDispatcher {
         let sess = self.require_local_session().ok()?;
         let cfg = self.get_config();
         if cfg.terminal_mode == TerminalMode::CLIENT {
-            match self.remote_client(&cfg).get_me(&sess.session_token).await {
+            let client = self.remote_client(&cfg).ok()?;
+            match client.get_me(&sess.session_token).await {
                 Ok(fresh_user) => {
                     let updated = AuthSession {
                         session_token: sess.session_token,
@@ -307,6 +315,9 @@ impl BackendDispatcher {
                             cfg.pairing_code = settings.pairing_code.clone();
                             let _ = self.save_config(cfg.clone());
                         }
+                        cfg.lan_certificate = LanTlsIdentity::load(&self.app_data_dir)
+                            .map(|identity| identity.certificate)
+                            .unwrap_or_default();
                         Ok(TerminalStatus {
                             config: cfg,
                             local_lan_ips,
@@ -325,8 +336,11 @@ impl BackendDispatcher {
                 }
             }
             TerminalMode::CLIENT => {
-                let client = self.remote_client(&cfg);
-                match client.health_check().await {
+                let health = match self.remote_client(&cfg) {
+                    Ok(client) => client.health_check().await,
+                    Err(err) => Err(err),
+                };
+                match health {
                     Ok(health) => Ok(TerminalStatus {
                         config: cfg,
                         local_lan_ips,
@@ -365,7 +379,8 @@ impl BackendDispatcher {
             clean_port,
             &req.pairing_code,
             &req.terminal_name,
-        );
+            &req.lan_certificate,
+        )?;
         client.health_check().await
     }
 
@@ -402,6 +417,7 @@ impl BackendDispatcher {
             server_ip: clean_ip.clone(),
             server_port: clean_port,
             pairing_code: req.pairing_code.trim().to_uppercase(),
+            lan_certificate: req.lan_certificate.trim().to_string(),
             terminal_name: terminal_name.clone(),
         };
         let _health = self.test_client_connection(&sanitized_req).await?;
@@ -412,7 +428,9 @@ impl BackendDispatcher {
         cfg.client_target_ip = clean_ip;
         cfg.client_target_port = clean_port;
         cfg.pairing_code = sanitized_req.pairing_code;
+        cfg.lan_certificate = sanitized_req.lan_certificate;
         self.save_config(cfg)?;
+        self.clear_local_session();
         self.get_terminal_status().await
     }
 
@@ -430,15 +448,11 @@ impl BackendDispatcher {
         let cfg = self.get_config();
         let session = match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.login(req)?,
-            TerminalMode::CLIENT => {
-                self.remote_client(&cfg).login(req).await?
-            }
-            TerminalMode::UNCONFIGURED => {
-                return Err(AppError::Validation(
-                    "Terminal belum dikonfigurasi. Silakan selesaikan Setup Wizard terlebih dahulu."
-                        .to_string(),
-                ))
-            }
+            TerminalMode::CLIENT => self.remote_client(&cfg)?.login(req).await?,
+            TerminalMode::UNCONFIGURED => return Err(AppError::Validation(
+                "Terminal belum dikonfigurasi. Silakan selesaikan Setup Wizard terlebih dahulu."
+                    .to_string(),
+            )),
         };
 
         self.persist_local_session(session.clone(), now_unix_ts() + SESSION_TTL_SECONDS);
@@ -459,9 +473,9 @@ impl BackendDispatcher {
                     let _ = self.core.logout(&sess.session_token);
                 }
                 TerminalMode::CLIENT => {
-                    let _ = self.remote_client(&cfg)
-                        .logout(&sess.session_token)
-                        .await;
+                    if let Ok(client) = self.remote_client(&cfg) {
+                        let _ = client.logout(&sess.session_token).await;
+                    }
                 }
                 TerminalMode::UNCONFIGURED => {}
             }
@@ -475,7 +489,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.list_products(&sess.user, filter),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .list_products(&sess.session_token, filter)
                     .await
             }
@@ -491,7 +505,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.find_product_by_code(&sess.user, code),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .find_product_by_code(&sess.session_token, code)
                     .await
             }
@@ -510,7 +524,7 @@ impl BackendDispatcher {
                     .upsert_product(&sess.user, &cfg.terminal_name, req)
             }
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .upsert_product(&sess.session_token, req)
                     .await
             }
@@ -526,7 +540,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.deactivate_product(&sess.user, product_id),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .deactivate_product(&sess.session_token, product_id)
                     .await
             }
@@ -542,7 +556,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.export_products_csv(&sess.user),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .export_products_csv(&sess.session_token)
                     .await
             }
@@ -561,7 +575,7 @@ impl BackendDispatcher {
                     .import_products_csv(&sess.user, &cfg.terminal_name, csv_content)
             }
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .import_products_csv(&sess.session_token, csv_content)
                     .await
             }
@@ -580,7 +594,7 @@ impl BackendDispatcher {
                     .import_products_rows(&sess.user, &cfg.terminal_name, rows)
             }
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .import_products(&sess.session_token, &rows)
                     .await
             }
@@ -602,7 +616,7 @@ impl BackendDispatcher {
                     .create_stock_adjustment(&sess.user, &cfg.terminal_name, req)
             }
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .create_stock_adjustment(&sess.session_token, req)
                     .await
             }
@@ -621,7 +635,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.list_stock_adjustment_requests(&sess.user, status_filter),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .list_stock_adjustment_requests(&sess.session_token, status_filter)
                     .await
             }
@@ -643,7 +657,7 @@ impl BackendDispatcher {
                     .approve_stock_adjustment_request(&sess.user, req)
             }
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .approve_stock_adjustment_request(&sess.session_token, req)
                     .await
             }
@@ -662,7 +676,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.reject_stock_adjustment_request(&sess.user, req),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .reject_stock_adjustment_request(&sess.session_token, req)
                     .await
             }
@@ -682,7 +696,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.list_audit_logs(&sess.user, entity_name, limit),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .list_audit_logs(&sess.session_token, entity_name, limit)
                     .await
             }
@@ -701,7 +715,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.list_stock_adjustments(&sess.user, product_id),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .list_stock_adjustments(&sess.session_token, product_id)
                     .await
             }
@@ -717,7 +731,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.create_sale(&sess.user, &cfg.terminal_name, req),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .create_sale(&sess.session_token, req)
                     .await
             }
@@ -733,7 +747,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.list_today_sales(&sess.user),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .list_today_sales(&sess.session_token)
                     .await
             }
@@ -753,7 +767,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_sale_receipt(&sess.user, sale_id, is_reprint),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .get_sale_receipt(&sess.session_token, sale_id, is_reprint)
                     .await
             }
@@ -769,7 +783,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.void_sale(&sess.user, req),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .void_sale(&sess.session_token, req)
                     .await
             }
@@ -788,7 +802,7 @@ impl BackendDispatcher {
                     .create_held_bill(&sess.user, &cfg.terminal_name, req)
             }
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .create_held_bill(&sess.session_token, req)
                     .await
             }
@@ -804,7 +818,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.list_held_bills(),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .list_held_bills(&sess.session_token)
                     .await
             }
@@ -818,9 +832,11 @@ impl BackendDispatcher {
         let sess = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
-            TerminalMode::SERVER => self.core.consume_held_bill(held_bill_id),
+            TerminalMode::SERVER => {
+                self.core.consume_held_bill(&sess.user, &cfg.terminal_name, held_bill_id)
+            }
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .consume_held_bill(&sess.session_token, held_bill_id)
                     .await
             }
@@ -836,7 +852,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.delete_held_bill(held_bill_id),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .delete_held_bill(&sess.session_token, held_bill_id)
                     .await
             }
@@ -852,7 +868,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_sales_report(&sess.user, filter),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .get_sales_report(&sess.session_token, filter)
                     .await
             }
@@ -871,7 +887,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_financial_report(&sess.user, filter),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .get_financial_report(&sess.session_token, filter)
                     .await
             }
@@ -887,7 +903,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_profit_report(&sess.user, filter),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .get_profit_report(&sess.session_token, filter)
                     .await
             }
@@ -907,7 +923,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_stock_report(&sess.user, category, search),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .get_stock_report(&sess.session_token, category, search)
                     .await
             }
@@ -923,7 +939,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.export_sales_report_csv(&sess.user, filter),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .export_sales_report_csv(&sess.session_token, filter)
                     .await
             }
@@ -939,7 +955,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.list_users(&sess.user),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .list_users(&sess.session_token)
                     .await
             }
@@ -955,7 +971,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.upsert_user(&sess.user, req),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .upsert_user(&sess.session_token, req)
                     .await
             }
@@ -971,7 +987,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_store_settings(),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .get_store_settings(&sess.session_token)
                     .await
             }
@@ -998,7 +1014,7 @@ impl BackendDispatcher {
                 Ok(updated)
             }
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .update_store_settings(&sess.session_token, req)
                     .await
             }
@@ -1015,7 +1031,8 @@ impl BackendDispatcher {
                 "Backup database hanya dapat dijalankan langsung dari Server Terminal.".to_string(),
             ));
         }
-        self.core.backup_database(&sess.user, target_path)
+        self.core
+            .backup_database(&sess.user, &self.app_data_dir.join(target_path))
     }
 
     pub fn restore_database(&self, source_path: &Path) -> AppResult<()> {
@@ -1026,7 +1043,10 @@ impl BackendDispatcher {
                     .to_string(),
             ));
         }
-        self.core.restore_database(&sess.user, source_path)
+        self.core
+            .restore_database(&sess.user, &self.app_data_dir.join(source_path))?;
+        self.clear_local_session();
+        Ok(())
     }
 
     // --- Shift Kasir & Rekap Kas Laci ---
@@ -1038,7 +1058,7 @@ impl BackendDispatcher {
                 self.core.open_shift(&sess.user, &cfg.terminal_name, req)
             }
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .open_shift(&sess.session_token, req)
                     .await
             }
@@ -1052,11 +1072,9 @@ impl BackendDispatcher {
         let sess = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
-            TerminalMode::SERVER => self
-                .core
-                .get_active_shift_by_terminal_or_cashier(Some(&cfg.terminal_name), &sess.user.id),
+            TerminalMode::SERVER => self.core.get_active_shift(&sess.user, &cfg.terminal_name),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .get_active_shift(&sess.session_token)
                     .await
             }
@@ -1072,7 +1090,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.record_cash_movement(&sess.user, req),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .record_cash_movement(&sess.session_token, req)
                     .await
             }
@@ -1088,7 +1106,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_shift_x_report(shift_id),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .get_shift_x_report(&sess.session_token, shift_id)
                     .await
             }
@@ -1104,7 +1122,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.close_shift(&sess.user, req),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .close_shift(&sess.session_token, req)
                     .await
             }
@@ -1124,7 +1142,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.list_shifts(start_date, end_date),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .list_shifts(&sess.session_token, start_date, end_date)
                     .await
             }
@@ -1144,7 +1162,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.create_opname_session(&sess.user, req),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .create_opname_session(&sess.session_token, req)
                     .await
             }
@@ -1159,11 +1177,12 @@ impl BackendDispatcher {
         status: Option<&str>,
     ) -> AppResult<Vec<StockOpnameSession>> {
         let sess = self.require_local_session()?;
+        require_permission(&sess.user, Permission::ViewStockReport)?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.list_opname_sessions(status),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .list_opname_sessions(&sess.session_token, status)
                     .await
             }
@@ -1178,11 +1197,12 @@ impl BackendDispatcher {
         session_id: &str,
     ) -> AppResult<OpnameSessionDetail> {
         let sess = self.require_local_session()?;
+        require_permission(&sess.user, Permission::ViewStockReport)?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_opname_session_detail(session_id),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .get_opname_session_detail(&sess.session_token, session_id)
                     .await
             }
@@ -1201,7 +1221,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.record_opname_scan(&sess.user, req),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .record_opname_scan(&sess.session_token, req)
                     .await
             }
@@ -1220,7 +1240,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.update_opname_item_qty(&sess.user, req),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .update_opname_item_qty(&sess.session_token, &req.item_id, req.physical_count)
                     .await
             }
@@ -1239,7 +1259,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.commit_opname_session(&sess.user, req),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .commit_opname_session(&sess.session_token, req)
                     .await
             }
@@ -1261,7 +1281,7 @@ impl BackendDispatcher {
                 self.core.cancel_opname_session(&sess.user, session_id, reason)
             }
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .cancel_opname_session(&sess.session_token, session_id, reason)
                     .await
             }
@@ -1281,7 +1301,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_product_price_tiers(product_id),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .get_product_price_tiers(&sess.session_token, product_id)
                     .await
             }
@@ -1300,7 +1320,7 @@ impl BackendDispatcher {
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.set_product_price_tiers(&sess.user, req),
             TerminalMode::CLIENT => {
-                self.remote_client(&cfg)
+                self.remote_client(&cfg)?
                     .set_product_price_tiers(&sess.session_token, req)
                     .await
             }
@@ -1341,11 +1361,19 @@ mod tests {
             })
             .unwrap();
 
+        let identity = LanTlsIdentity::load_or_create(server_dir.path()).unwrap();
+        assert_eq!(
+            LanTlsIdentity::load_or_create(server_dir.path())
+                .unwrap()
+                .certificate,
+            identity.certificate
+        );
         // Jalankan Axum LAN Server pada port ephemeral 127.0.0.1:0
         let (addr, _server_handle) = spawn_lan_server(
             server_dispatcher.core.clone(),
             "Kasir 1 (Server)".to_string(),
             "127.0.0.1:0",
+            identity.server_config().await.unwrap(),
         )
         .await
         .unwrap();
@@ -1356,17 +1384,30 @@ mod tests {
                 server_ip: "127.0.0.1".to_string(),
                 server_port: addr.port(),
                 pairing_code: "WRONG1".to_string(),
+                lan_certificate: identity.certificate.clone(),
                 terminal_name: "Kasir 2 (Client)".to_string(),
             })
             .await;
         assert!(bad_pair.is_err());
 
+        let other_identity = LanTlsIdentity::load_or_create(client_dir.path()).unwrap();
+        let untrusted = client_dispatcher
+            .test_client_connection(&SetupClientRequest {
+                server_ip: "127.0.0.1".into(),
+                server_port: addr.port(),
+                pairing_code: settings.pairing_code.clone(),
+                lan_certificate: other_identity.certificate,
+                terminal_name: "Kasir 2 (Client)".into(),
+            })
+            .await;
+        assert!(matches!(untrusted, Err(AppError::Network(_))));
         // 3. Uji Pairing Code benar dari Client Terminal -> berhasil terhubung
         let client_status = client_dispatcher
             .setup_client_terminal(&SetupClientRequest {
                 server_ip: "127.0.0.1".to_string(),
                 server_port: addr.port(),
                 pairing_code: settings.pairing_code.clone(),
+                lan_certificate: identity.certificate.clone(),
                 terminal_name: "Kasir 2 (Client)".to_string(),
             })
             .await
@@ -1377,11 +1418,35 @@ mod tests {
             Some("Minimarket Berkah LAN")
         );
 
-        // 4. Login sebagai Cashier ("kasir1" / "kasir123" dari seed data) di Client Terminal
+        let admin = server_dispatcher
+            .core
+            .login(&LoginRequest {
+                username: "admin".into(),
+                password: "adminpassword".into(),
+            })
+            .unwrap()
+            .user;
+        server_dispatcher
+            .core
+            .upsert_user(
+                &admin,
+                &UpsertUserRequest {
+                    id: None,
+                    username: "kasir1".into(),
+                    full_name: "Kasir LAN".into(),
+                    password: Some("uji-kasir-lan".into()),
+                    pin: None,
+                    role: crate::models::UserRole::CASHIER,
+                    is_active: true,
+                },
+            )
+            .unwrap();
+
+        // 4. Login sebagai Cashier di Client Terminal
         let cashier_sess = client_dispatcher
             .login(&LoginRequest {
                 username: "kasir1".to_string(),
-                password: "kasir123".to_string(),
+                password: "uji-kasir-lan".to_string(),
             })
             .await
             .unwrap();
@@ -1475,16 +1540,29 @@ mod tests {
         assert_eq!(recalled.held_bill.items[0].quantity, 3);
 
         // 9. Cashier menyelesaikan pembayaran tunai (Sale) dari Client Terminal
-        let receipt = client_dispatcher
-            .create_sale(&CreateSaleRequest {
-                items: vec![SaleItemInput {
-                    product_id: aqua.id.clone(),
-                    quantity: 3,
-                }],
-                cash_received: 20_000,
-            })
-            .await
-            .unwrap();
+        let request = CreateSaleRequest {
+            payment_id: uuid::Uuid::new_v4(),
+            items: vec![SaleItemInput {
+                product_id: aqua.id.clone(),
+                quantity: 3,
+            }],
+            cash_received: 20_000,
+        };
+        let receipt = client_dispatcher.create_sale(&request).await.unwrap();
+        assert_eq!(receipt.items[0].cost_price_snapshot, 0);
+        assert_eq!(
+            client_dispatcher.create_sale(&request).await.unwrap(),
+            receipt
+        );
+        assert_eq!(client_dispatcher.list_today_sales().await.unwrap().len(), 1);
+        let different_payment = CreateSaleRequest {
+            cash_received: 30_000,
+            ..request
+        };
+        assert!(matches!(
+            client_dispatcher.create_sale(&different_payment).await,
+            Err(AppError::Conflict(_))
+        ));
         assert_eq!(receipt.sale.total_amount, 10_500);
         assert_eq!(receipt.sale.change_amount, 9_500);
         assert_eq!(receipt.sale.terminal_name, "Kasir 2 (Client)");
@@ -1518,8 +1596,8 @@ mod tests {
 
         // 12. Uji caching remote client: memanggil remote_client berulang kali menggunakan cache yang sama
         let cfg = client_dispatcher.get_config();
-        let c1 = client_dispatcher.remote_client(&cfg);
-        let c2 = client_dispatcher.remote_client(&cfg);
+        let c1 = client_dispatcher.remote_client(&cfg).unwrap();
+        let c2 = client_dispatcher.remote_client(&cfg).unwrap();
         assert_eq!(c1.base_url, c2.base_url);
 
         // 13. Uji persistensi sesi di database Server (user_sessions) & disk lokal (local_session.json):

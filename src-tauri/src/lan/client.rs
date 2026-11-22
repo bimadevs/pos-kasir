@@ -1,6 +1,7 @@
 use crate::error::{AppError, AppResult};
 use crate::lan::middleware::{HEADER_PAIRING_CODE, HEADER_SESSION_TOKEN, HEADER_TERMINAL_NAME};
 use crate::lan::server::{CsvPayload, ImportProductsPayload};
+use crate::lan::tls::LAN_TLS_NAME;
 use crate::models::{
     ApproveStockAdjustmentRequest, AuditLog, AuthSession, CancelOpnameSessionRequest, CashMovement,
     CashMovementRequest, CashierShift, CloseShiftRequest, CommitOpnameSessionRequest,
@@ -14,8 +15,9 @@ use crate::models::{
     StoreSettings, UpdateOpnameItemQtyRequest, UpdateStoreSettingsRequest, UpsertProductRequest,
     UpsertUserRequest, User, VoidSaleRequest,
 };
-use reqwest::{Client, Method, RequestBuilder, Response};
+use reqwest::{Certificate, Client, Method, RequestBuilder, Response};
 use serde::de::DeserializeOwned;
+use std::net::{Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
 /// Membersihkan alamat IP server dari prefiks `http://` / `https://`, trailing slash,
@@ -64,45 +66,50 @@ impl RemoteHttpClient {
         server_port: u16,
         pairing_code: &str,
         terminal_name: &str,
-    ) -> Self {
+        lan_certificate: &str,
+    ) -> AppResult<Self> {
         let (clean_ip, clean_port) = sanitize_server_ip_and_port(server_ip, server_port);
-
-        // Client HTTP utama untuk seluruh transaksi domain LAN:
-        // 1. .no_proxy() wajib: jangan pernah merutekan trafik lokal LAN melalui proxy sistem Windows / sekolah.
-        // 2. .timeout(30s) + .connect_timeout(10s): hindari false-positive timeout pada PC sekolah berkecepatan rendah.
-        // 3. .tcp_keepalive(30s) + .pool_idle_timeout(15s): pertahankan koneksi soket TCP agar tidak diputus diam-diam oleh router/switch.
-        // 4. .tcp_nodelay(true): pengiriman paket instan tanpa penundaan algoritma Nagle.
-        // 5. .http1_only(): Axum LAN berjalan pada HTTP/1.1 murni tanpa overhead negosiasi ALPN/HTTP2.
-        let http = Client::builder()
-            .no_proxy()
+        let ipv4: Ipv4Addr = clean_ip
+            .parse()
+            .map_err(|_| AppError::Validation("Masukkan alamat IPv4 Server Terminal.".into()))?;
+        if lan_certificate.trim().is_empty() {
+            return Err(AppError::Validation(
+                "Salin sertifikat LAN dari Pengaturan Server Terminal, lalu pasangkan Client Terminal kembali.".into()
+            ));
+        }
+        let certificate = Certificate::from_pem(lan_certificate.trim().as_bytes())
+            .map_err(|_| AppError::Validation("Format sertifikat LAN tidak valid.".into()))?;
+        let endpoint = SocketAddr::from((ipv4, clean_port));
+        let trusted_client = || {
+            Client::builder()
+                .no_proxy()
+                .https_only(true)
+                .http1_only()
+                .redirect(reqwest::redirect::Policy::none())
+                .tls_built_in_root_certs(false)
+                .add_root_certificate(certificate.clone())
+                .resolve(LAN_TLS_NAME, endpoint)
+        };
+        let http = trusted_client()
             .timeout(Duration::from_secs(30))
             .connect_timeout(Duration::from_secs(10))
             .tcp_keepalive(Duration::from_secs(30))
             .pool_idle_timeout(Duration::from_secs(15))
             .pool_max_idle_per_host(10)
             .tcp_nodelay(true)
-            .http1_only()
-            .build()
-            .unwrap_or_default();
-
-        let health_http = Client::builder()
-            .no_proxy()
+            .build()?;
+        let health_http = trusted_client()
             .timeout(Duration::from_secs(5))
             .connect_timeout(Duration::from_secs(3))
-            .tcp_nodelay(true)
-            .http1_only()
-            .build()
-            .unwrap_or_default();
+            .build()?;
 
-        let base_url = format!("http://{}:{}", clean_ip, clean_port);
-
-        Self {
+        Ok(Self {
             http,
             health_http,
-            base_url,
+            base_url: format!("https://{LAN_TLS_NAME}:{clean_port}"),
             pairing_code: safe_header_value(pairing_code.trim()),
             terminal_name: safe_header_value(terminal_name.trim()),
-        }
+        })
     }
 
     fn request(&self, method: Method, path: &str, session_token: Option<&str>) -> RequestBuilder {
@@ -122,7 +129,9 @@ impl RemoteHttpClient {
         let status = resp.status();
         let bytes = resp.bytes().await?;
         if status.is_success() {
-            serde_json::from_slice::<T>(&bytes).map_err(Into::into)
+            serde_json::from_slice::<T>(&bytes).map_err(|err| {
+                AppError::Network(format!("Respons Server Terminal tidak dapat dibaca: {err}"))
+            })
         } else if let Ok(app_err) = serde_json::from_slice::<AppError>(&bytes) {
             Err(app_err)
         } else {

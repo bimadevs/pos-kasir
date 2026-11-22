@@ -36,7 +36,7 @@ function formatPrinterOptionLabel(
 }
 
 export const SettingsPage: React.FC = () => {
-  const { isAdmin } = useAuth();
+  const { isAdmin, logout } = useAuth();
   const { terminalStatus, refreshTerminalStatus, openReceiptPreview } =
     useTerminal();
 
@@ -325,11 +325,7 @@ export const SettingsPage: React.FC = () => {
     if (!restorePath.trim()) return;
     try {
       await ipc.restoreDatabase(restorePath.trim());
-      setFeedback({
-        type: "success",
-        message:
-          "Database berhasil dipulihkan (Restore) dari file cadangan dan telah diverifikasi.",
-      });
+      await logout();
     } catch (err) {
       setFeedback({
         type: "error",
@@ -793,11 +789,11 @@ export const SettingsPage: React.FC = () => {
               </span>
             </div>
 
-            {isAdmin && pairingCode && (
+            {isAdmin && isServer && pairingCode && (
               <div className="flex items-center justify-between pt-2 border-t border-emerald-200">
                 <div>
                   <span className="text-emerald-700 block text-[11px] font-semibold">
-                    LAN Pairing Code (X-Setup-Pairing-Code):
+                    Pairing Code LAN
                   </span>
                   <span className="font-mono font-extrabold text-lg tracking-widest text-amber-600">
                     {pairingCode}
@@ -812,6 +808,18 @@ export const SettingsPage: React.FC = () => {
                   Acak Ulang Kode
                 </button>
               </div>
+            )}
+            {isAdmin && isServer && cfg?.lan_certificate && (
+              <label className="block border-t border-emerald-200 pt-2 font-semibold text-emerald-950">
+                Sertifikat LAN untuk Client Terminal
+                <textarea
+                  value={cfg.lan_certificate}
+                  onFocus={(event) => event.currentTarget.select()}
+                  readOnly
+                  rows={3}
+                  className="mt-1.5 block w-full select-text rounded-lg border border-emerald-200 bg-white p-2 font-mono text-xs font-normal text-zinc-800 focus:ring-2 focus:ring-emerald-600"
+                />
+              </label>
             )}
           </div>
         </div>
@@ -889,7 +897,7 @@ export const SettingsPage: React.FC = () => {
                     required
                     value={restorePath}
                     onChange={(e) => setRestorePath(e.target.value)}
-                    placeholder="/path/ke/muditamart-backup.db"
+                    placeholder="C:\Cadangan\muditamart-backup.db"
                     className="flex-1 px-3.5 py-2 font-mono border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all placeholder:text-zinc-400"
                   />
                   <button

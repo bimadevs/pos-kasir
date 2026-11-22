@@ -31,6 +31,7 @@ export interface LocalConfig {
   client_target_ip: string;
   client_target_port: number;
   pairing_code: string;
+  lan_certificate: string;
   printer: PrinterConfig;
 }
 
@@ -65,6 +66,7 @@ export interface SetupClientRequest {
   server_ip: string;
   server_port: number;
   pairing_code: string;
+  lan_certificate: string;
   terminal_name: string;
 }
 
@@ -265,6 +267,7 @@ export interface SaleItemInput {
 }
 
 export interface CreateSaleRequest {
+  payment_id: string;
   items: SaleItemInput[];
   cash_received: number;
 }
@@ -311,6 +314,7 @@ export interface HeldBillItemDetail {
   current_stock: number;
   is_active: boolean;
   stock_sufficient: boolean;
+  price_tiers: ProductPriceTier[];
 }
 
 export interface HeldBill {

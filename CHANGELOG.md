@@ -3,6 +3,20 @@
 Seluruh perubahan penting pada aplikasi **Mudita Mart** didokumentasikan di file ini.
 Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), dan proyek ini mematuhi disiplin **Semantic Versioning (`MAJOR.MINOR.PATCH`) Lockstep** di seluruh manifest (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`) serta tampilan UI (`src/version.ts`).
 
+## [2.0.0] - 2026-11-23
+
+### Changed
+
+- LAN memakai HTTPS dengan sertifikat unik per Server Terminal. Perbarui Server dan seluruh Client Terminal, lalu pasangkan kembali Client Terminal dengan Pairing Code dan sertifikat dari Pengaturan Server.
+- Data contoh hanya dimuat jika dipilih saat pengaturan awal. Pemasangan baru tidak membuat akun demo, dan migrasi menonaktifkan akun demo lama yang masih memakai kata sandi bawaan.
+
+### Fixed
+
+- Backup ditulis ke file sementara sebelum menggantikan backup lama. Restore memvalidasi dan memulihkan seluruh database operasional, termasuk riwayat shift, audit, dan antrean persetujuan.
+- Checkout ulang setelah gangguan LAN memakai ID pembayaran yang sama. Kasir tidak menerima harga modal pada respons checkout.
+- Tutup shift menyimpan hasil rekonsiliasi dan Z-Report secara atomik. Cetak ulang Z-Report memakai data yang tersimpan saat penutupan.
+- Laporan memasukkan penghematan grosir dalam total diskon. Recall melindungi keranjang aktif, mengambil tier grosir terbaru, dan dapat dicoba ulang bila respons LAN terputus.
+
 ## [1.2.0] - 2026-10-30
 
 ### Added

@@ -375,6 +375,18 @@ CREATE INDEX IF NOT EXISTS idx_adj_req_product ON stock_adjustment_requests(prod
 
 CREATE INDEX IF NOT EXISTS idx_shifts_terminal_status ON cashier_shifts(terminal_name, status);
 CREATE INDEX IF NOT EXISTS idx_shifts_cashier ON cashier_shifts(cashier_id, opened_at DESC);
+
+CREATE TABLE IF NOT EXISTS held_bill_recalls (
+    held_bill_id TEXT PRIMARY KEY,
+    cashier_id TEXT NOT NULL REFERENCES users(id),
+    terminal_name TEXT NOT NULL,
+    recall_json TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS shift_closing_reports (
+    shift_id TEXT PRIMARY KEY REFERENCES cashier_shifts(id),
+    report_json TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_cash_movements_shift ON cash_movements(shift_id);
 CREATE INDEX IF NOT EXISTS idx_opname_sessions_status ON stock_opname_sessions(status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_opname_items_session ON stock_opname_items(opname_session_id);
@@ -387,7 +399,7 @@ CREATE INDEX IF NOT EXISTS idx_sales_shift_id ON sales(shift_id);
 
 ## 3. Skema Konfigurasi Lokal Per Terminal (`local_config.json`)
 
-Disimpan di `%APPDATA%\com.pos-kasir.app\local_config.json` pada masing-masing komputer:
+Disimpan di `%APPDATA%\com.bimadev.muditamart\local_config.json` pada masing-masing komputer:
 
 ```json
 {
@@ -397,6 +409,7 @@ Disimpan di `%APPDATA%\com.pos-kasir.app\local_config.json` pada masing-masing k
   "client_target_ip": "127.0.0.1",
   "client_target_port": 3847,
   "pairing_code": "A9K2M7",
+  "lan_certificate": "",
   "printer": {
     "printer_name": "EPSON TM-T82 Receipt",
     "paper_width": 80,
@@ -406,13 +419,14 @@ Disimpan di `%APPDATA%\com.pos-kasir.app\local_config.json` pada masing-masing k
 }
 ```
 - Nilai `terminal_mode`: `"UNCONFIGURED"` (default sebelum *First-Run Wizard*), `"SERVER"`, atau `"CLIENT"`.
+- Pada Client Terminal, `lan_certificate` menyimpan sertifikat PEM publik yang disalin dari Pengaturan Server Terminal. Identitas TLS Server tersimpan sebagai `lan_tls.json` di folder data aplikasi dan berisi kunci privat yang tetap di Server Terminal.
 - Nilai `paper_width`: `58` (32 karakter per baris) atau `80` (48 karakter per baris).
 
 ---
 
-## 4. Kontrak Tauri IPC Commands & LAN HTTP API
+## 4. Kontrak Tauri IPC Commands & LAN HTTPS API
 
-Ketika berjalan dalam mode `CLIENT`, Tauri Command meneruskan operasi domain ke endpoint HTTP Axum di **Server Terminal** dengan menyertakan header:
+Ketika berjalan dalam mode `CLIENT`, Tauri Command meneruskan operasi domain ke endpoint HTTPS Axum di **Server Terminal**. Client Terminal memverifikasi sertifikat yang disalin saat pairing dan mengirim header berikut setelah TLS berhasil.
 - `X-Pairing-Code: <pairing_code>`
 - `X-Session-Token: <token>` (kecuali endpoint health & login)
 - `X-Terminal-Name: <terminal_name>`
@@ -447,12 +461,12 @@ Ketika berjalan dalam mode `CLIENT`, Tauri Command meneruskan operasi domain ke 
 | **Perangkat Lokal** | `list_local_printers` | *(Selalu Lokal)* | Cashier, Admin | Membaca daftar printer terinstal di Windows PC tersebut. |
 | **Perangkat Lokal** | `print_receipt` | *(Selalu Lokal)* | Cashier, Admin | Mengirim byte ESC/POS **Receipt** (dan opsional sinyal buka **Cash Drawer**) ke printer lokal. |
 | **Perangkat Lokal** | `test_printer_and_drawer` | *(Selalu Lokal)* | Cashier, Admin | Mencetak struk uji coba dan/atau memantik **Cash Drawer** lokal. |
-| **Backup Server** | `backup_database` / `restore_database` | *(Hanya di Server Terminal)* | **Admin** | Mencadangkan (`VACUUM INTO`) atau memulihkan file `pos_kasir.db`. |
+| **Backup Server** | `backup_database` / `restore_database` | *(Hanya di Server Terminal)* | **Admin** | Mencadangkan dengan `VACUUM INTO` melalui file sementara. Restore memakai SQLite Online Backup API setelah migrasi, pemeriksaan integritas, dan validasi relasi pada salinan cadangan. Sebelum mengganti database aktif, sistem menyimpan salinan pengaman sebagai `muditamart-before-restore.db` di folder data Server Terminal. Sesi pengguna dicabut saat restore. |
 | **Shift Kasir** | `open_shift` | `POST /api/v1/shifts/open` | Cashier, Admin | Membuka shift kasir baru dengan modal awal (`starting_cash`) dan nama terminal; mencegah pembukaan ganda pada terminal yang sama. |
-| **Shift Kasir** | `get_active_shift` | `GET /api/v1/shifts/active` | Cashier, Admin | Mengambil shift kasir aktif berdasarkan kasir atau terminal pemanggil. |
+| **Shift Kasir** | `get_active_shift` | `GET /api/v1/shifts/active` | Cashier, Admin | Mengambil shift pada terminal pemanggil. Cashier melihat shift miliknya sendiri, sementara Admin dapat melihat shift aktif pada terminal itu. |
 | **Shift Kasir** | `record_cash_movement` | `POST /api/v1/shifts/cash-movement` | Cashier, Admin | Mencatat mutasi kas masuk/keluar (`CASH_IN` / `CASH_OUT`) selama shift berlangsung. |
 | **Shift Kasir** | `get_shift_x_report` | `GET /api/v1/shifts/x-report` | Cashier, Admin | Menghitung akumulasi kas berjalan (X-Report) secara real-time tanpa menutup shift. |
-| **Shift Kasir** | `close_shift` | `POST /api/v1/shifts/close` | Cashier, Admin | Menutup shift kasir, menghitung selisih kas fisik vs sistem (Z-Report), dan bersifat idempoten terhadap retry jaringan LAN. |
+| **Shift Kasir** | `close_shift` | `POST /api/v1/shifts/close` | Cashier, Admin | Menutup shift, menghitung selisih kas, dan menyimpan Z-Report di `shift_closing_reports` dalam satu transaksi. Percobaan ulang mengembalikan hasil penutupan yang sudah tersimpan. |
 | **Shift Kasir** | `list_shifts` | `GET /api/v1/shifts/history` | **Admin** | Menampilkan riwayat seluruh shift kasir beserta modal, penjualan tunai, mutasi, dan selisih kas. |
 | **Shift Kasir** | `print_shift_report` | *(Selalu Lokal)* | Cashier, Admin | Mencetak struk laporan Shift kasir (X-Report atau Z-Report) ke printer lokal kasir. |
 | **Stok Opname** | `create_opname_session` | `POST /api/v1/opnames` | **Admin** | Membuka sesi baru stok opname massal. |
@@ -474,7 +488,8 @@ Untuk menjamin stok tidak pernah minus meskipun 5 kasir menekan tombol Bayar di 
 
 ```text
 1. Buka transaksi database dengan `BEGIN IMMEDIATE` (mengunci penulisan lain di SQLite hingga selesai).
-2. Untuk setiap item { product_id, quantity } di dalam request:
+2. Gunakan UUID payment_id dari Client Terminal sebagai ID Sale. Jika sudah tercatat untuk kasir, terminal, dan isi pembayaran yang sama, kembalikan struk yang ada.
+   Untuk pembayaran baru, proses setiap item { product_id, quantity }:
    a. SELECT id, sku, barcode, name, unit, cost_price, selling_price, discount_type, discount_value, stock, is_active
       FROM products WHERE id = ?
    b. Jika produk tidak ditemukan atau is_active == 0 -> ROLLBACK & return Error("Produk tidak aktif").

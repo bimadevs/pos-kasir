@@ -1,5 +1,5 @@
 use crate::error::{AppError, AppResult};
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -35,7 +35,7 @@ impl Database {
         })
     }
 
-    fn configure_and_migrate(conn: &Connection) -> AppResult<()> {
+    pub(crate) fn configure_and_migrate(conn: &Connection) -> AppResult<()> {
         conn.execute_batch(
             "PRAGMA journal_mode = WAL;
              PRAGMA synchronous = NORMAL;
@@ -44,6 +44,24 @@ impl Database {
         )?;
         conn.execute_batch(SCHEMA_SQL)?;
         Self::run_migrations(conn)?;
+        // Akun demo bawaan versi lama hanya dipertahankan jika kata sandinya sudah diganti.
+        let demo: Option<(String, String)> = conn
+            .query_row(
+                "SELECT id, password_hash FROM users
+             WHERE username = 'kasir1' COLLATE NOCASE
+               AND role = 'CASHIER' AND is_active = 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?;
+        if let Some((id, hash)) = demo
+            && crate::services::auth_service::verify_secret("kasir123", &hash)
+        {
+            let tx = conn.unchecked_transaction()?;
+            tx.execute("UPDATE users SET is_active = 0 WHERE id = ?1", [&id])?;
+            tx.execute("DELETE FROM user_sessions WHERE user_id = ?1", [&id])?;
+            tx.commit()?;
+        }
         Ok(())
     }
 
@@ -190,6 +208,33 @@ impl Database {
         // Pastikan indeks shift pada sales terpasang
         conn.execute_batch("CREATE INDEX IF NOT EXISTS idx_sales_shift_id ON sales(shift_id);")?;
 
+        Ok(())
+    }
+
+    pub(crate) fn validate_backup_schema(conn: &Connection) -> AppResult<()> {
+        let expected = Connection::open_in_memory()?;
+        expected.execute_batch(SCHEMA_SQL)?;
+        let mut stmt = expected.prepare(
+            "SELECT s.name, c.name FROM sqlite_schema s JOIN pragma_table_info(s.name) c
+             WHERE s.type = 'table' AND s.name NOT LIKE 'sqlite_%'",
+        )?;
+        for column in stmt.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })? {
+            let (table, name) = column?;
+            let exists: bool = conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_schema
+                 WHERE type = 'table' AND name = ?1)
+                 AND EXISTS(SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2)",
+                (&table, &name),
+                |row| row.get(0),
+            )?;
+            if !exists {
+                return Err(AppError::Validation(format!(
+                    "Cadangan tidak memiliki kolom {table}.{name}."
+                )));
+            }
+        }
         Ok(())
     }
 

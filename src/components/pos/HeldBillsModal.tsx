@@ -13,6 +13,9 @@ interface HeldBillsModalProps {
   currentCart: CartItem[];
   heldBills: HeldBill[];
   loading: boolean;
+  recalling: boolean;
+  pendingRecallId: string | null;
+  recallError: string | null;
   onClose: () => void;
   onConfirmHold: (holdLabel: string) => Promise<void>;
   onRecallBill: (billId: string) => Promise<void>;
@@ -25,6 +28,9 @@ export const HeldBillsModal: React.FC<HeldBillsModalProps> = ({
   currentCart,
   heldBills,
   loading,
+  recalling,
+  pendingRecallId,
+  recallError,
   onClose,
   onConfirmHold,
   onRecallBill,
@@ -81,6 +87,7 @@ export const HeldBillsModal: React.FC<HeldBillsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
+            disabled={recalling || pendingRecallId !== null}
             className="text-amber-100 hover:text-white p-1.5 rounded-lg transition-colors cursor-pointer hover:bg-amber-700/80"
           >
             <X className="w-5 h-5" />
@@ -147,7 +154,17 @@ export const HeldBillsModal: React.FC<HeldBillsModalProps> = ({
           </form>
         ) : (
           <div className="p-6 overflow-y-auto flex-1 space-y-3">
-            {loading ? (
+            {recallError && <p role="alert" className="text-sm text-red-800">{recallError}</p>}
+            {pendingRecallId ? (
+              <button
+                type="button"
+                disabled={recalling}
+                onClick={() => void onRecallBill(pendingRecallId)}
+                className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-teal-500"
+              >
+                {recalling ? "Memeriksa pesanan…" : "Periksa ulang Recall"}
+              </button>
+            ) : loading ? (
               <div className="py-12 text-center text-sm text-zinc-500">
                 Memuat daftar transaksi yang ditahan...
               </div>
@@ -199,6 +216,7 @@ export const HeldBillsModal: React.FC<HeldBillsModalProps> = ({
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
+                        disabled={recalling}
                         onClick={() => void onDeleteBill(bill.id)}
                         className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                         title="Hapus Hold Bill"
@@ -207,6 +225,7 @@ export const HeldBillsModal: React.FC<HeldBillsModalProps> = ({
                       </button>
                       <button
                         type="button"
+                        disabled={recalling}
                         onClick={() => void onRecallBill(bill.id)}
                         className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white text-xs font-bold transition-all cursor-pointer shadow-xs"
                       >

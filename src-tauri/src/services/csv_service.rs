@@ -473,6 +473,7 @@ mod tests {
                 &admin,
                 "Kasir 1",
                 &CreateSaleRequest {
+                    payment_id: uuid::Uuid::new_v4(),
                     items: vec![SaleItemInput {
                         product_id: p1.id,
                         quantity: 2,
@@ -542,6 +543,52 @@ mod tests {
             )
             .unwrap();
 
+        let shift = service
+            .open_shift(
+                &admin,
+                "Kasir Server",
+                &crate::models::OpenShiftRequest {
+                    opening_float: 0,
+                    terminal_name: None,
+                    notes: None,
+                },
+            )
+            .unwrap();
+        let product = service
+            .list_products(&admin, &ProductFilter::default())
+            .unwrap()
+            .remove(0);
+        service
+            .create_stock_adjustment(
+                &admin,
+                "Kasir Server",
+                &crate::models::CreateStockAdjustmentRequest {
+                    product_id: product.id.clone(),
+                    adjustment_type: crate::models::AdjustmentType::RESTOCK,
+                    quantity: 1,
+                    note: "Stok penerimaan uji backup".into(),
+                },
+            )
+            .unwrap();
+        let receipt = service
+            .create_sale(
+                &admin,
+                "Kasir Server",
+                &CreateSaleRequest {
+                    payment_id: uuid::Uuid::new_v4(),
+                    items: vec![SaleItemInput {
+                        product_id: product.id,
+                        quantity: 1,
+                    }],
+                    cash_received: 8_000,
+                },
+            )
+            .unwrap();
+
+        let audit_before_backup = service.list_audit_logs(&admin, None, None).unwrap();
+        assert!(!audit_before_backup.is_empty());
+        assert!(service.backup_database(&admin, &db_file).is_err());
+
         // 1. Jalankan backup VACUUM INTO
         service.backup_database(&admin, &backup_file).unwrap();
         assert!(backup_file.exists());
@@ -576,6 +623,17 @@ mod tests {
             2
         );
 
+        let invalid_backup = temp_dir.path().join("invalid.db");
+        std::fs::write(&invalid_backup, b"not a SQLite backup").unwrap();
+        assert!(service.restore_database(&admin, &invalid_backup).is_err());
+        assert_eq!(
+            service
+                .list_products(&admin, &ProductFilter::default())
+                .unwrap()
+                .len(),
+            2
+        );
+
         // 3. Restore dari backup_file -> jumlah produk harus kembali menjadi 1 ("BKP-001")
         service.restore_database(&admin, &backup_file).unwrap();
         let products_after_restore = service
@@ -583,6 +641,36 @@ mod tests {
             .unwrap();
         assert_eq!(products_after_restore.len(), 1);
         assert_eq!(products_after_restore[0].sku, "BKP-001");
+        assert_eq!(
+            service.list_audit_logs(&admin, None, None).unwrap(),
+            audit_before_backup
+        );
+        assert_eq!(products_after_restore[0].stock, 50);
+        let before_restore =
+            Database::open_file(&temp_dir.path().join("muditamart-before-restore.db")).unwrap();
+        assert_eq!(
+            CoreService::new(Arc::new(before_restore))
+                .list_products(&admin, &ProductFilter::default())
+                .unwrap()
+                .len(),
+            2
+        );
+        assert_eq!(
+            service
+                .get_sale_receipt(&admin, &receipt.sale.id, false)
+                .unwrap()
+                .sale
+                .shift_id,
+            Some(shift.id)
+        );
+        let clean = CoreService::new(Arc::new(Database::open_in_memory().unwrap()));
+        clean.restore_database(&admin, &backup_file).unwrap();
+        assert_eq!(
+            clean
+                .get_sale_receipt(&admin, &receipt.sale.id, false)
+                .unwrap(),
+            receipt
+        );
     }
 
     #[test]

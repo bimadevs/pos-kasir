@@ -28,7 +28,7 @@ Saat mengimplementasikan fitur, pastikan ke-13 invarian berikut selalu terpenuhi
 5. **Hanya Pembayaran Tunai (`Cash`)**: Jangan menambahkan pilihan metode pembayaran non-tunai, piutang/kasbon, atau pajak PPN terpisah.
 6. **Diskon Terpusat oleh `Admin`**: **Cashier** tidak memiliki input untuk mengubah harga jual atau mengetik diskon manual di layar kasir; diskon otomatis dihitung dari **Product Discount** yang disetel **Admin** pada master **Product**.
 7. **`Void` Khusus Hari yang Sama dengan PIN `Admin`**: Hanya transaksi **Sale** berstatus `COMPLETED` dengan `transaction_date == tanggal_hari_ini_lokal` yang dapat di-**Void**, wajib menyertakan alasan (`void_reason`) dan verifikasi `admin_pin` terhadap hash PIN milik salah satu pengguna `ADMIN` aktif.
-8. **Satu Logika Bisnis di `CoreService`**: Jangan menduplikasi query SQL atau perhitungan bisnis di dua tempat. Baik panggilan lokal di **Server Terminal** maupun endpoint HTTP `Axum` untuk **Client Terminal** harus memanggil metode `CoreService` yang sama.
+8. **Satu Logika Bisnis di `CoreService`**: Jangan menduplikasi query SQL atau perhitungan bisnis di dua tempat. Baik panggilan lokal di **Server Terminal** maupun endpoint HTTPS `Axum` untuk **Client Terminal** harus memanggil metode `CoreService` yang sama.
 9. **Eksekusi Perangkat Keras Selalu Lokal**: Pencetakan struk (`print_receipt`) dan pembukaan laci uang (`kick_drawer`) selalu dijalankan di komputer tempat kasir menekan tombol Bayar, bukan dikirim untuk dicetak di printer milik **Server Terminal**.
 10. **Perlindungan Jendela `Server Terminal`**: Menekan tombol Close (`X`) pada jendela **Server Terminal** wajib meminimalkan aplikasi ke *Windows System Tray* agar koneksi LAN ke 3–5 **Client Terminal** tidak terputus.
 11. **Pemisahan Peran Tegas Kasir vs Back-Office**: Hanya pengguna `ADMIN` dan `CASHIER` yang diizinkan mengakses layar kasir (POS), menahan/memanggil `Held Bill`, dan membuka shift kasir. Pengguna `STOCK` (Petugas Stok) dan `REPORTER` (Petugas Laporan) murni back-office dan diblokir dari seluruh aksi transaksi kasir.
@@ -76,10 +76,10 @@ flowchart LR
 - **Kriteria Selesai Fase 1**: Seluruh *unit & integration test* `CoreService` di SQLite lulus `cargo test`.
 
 ### Fase 2: Arsitektur Dual-Mode (`BackendDispatcher` + `Axum` LAN Server + System Tray)
-- Implementasikan `lan/server.rs` (router HTTP `Axum` + middleware validasi `X-Pairing-Code` & `X-Session-Token`) dan `lan/client.rs` (`reqwest`).
+- Implementasikan `lan/server.rs` (router HTTPS `Axum` + middleware validasi `X-Pairing-Code` & `X-Session-Token`) dan `lan/client.rs` (`reqwest`).
 - Implementasikan `services/dispatcher.rs` yang mengarahkan panggilan ke `CoreService` lokal (jika mode `SERVER`) atau ke `RemoteHttpClient` (jika mode `CLIENT`).
 - Konfigurasikan *Windows System Tray* dan intersepsi event `CloseRequested` di `lib.rs` untuk mode `SERVER`.
-- **Kriteria Selesai Fase 2**: Test integrasi *round-trip* HTTP Client $\leftrightarrow$ Axum Server lulus `cargo test`.
+- **Kriteria Selesai Fase 2**: Test integrasi *round-trip* HTTPS Client $\leftrightarrow$ Axum Server lulus `cargo test`.
 
 ### Fase 3: Mesin Cetak `Raw ESC/POS`, `Win32 Print Spooler`, & `CSV Service`
 - Implementasikan `hardware/escpos.rs` untuk merakit struk 58mm/80mm dan komando pembuka **Cash Drawer**.

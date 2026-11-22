@@ -50,6 +50,8 @@ pub struct LocalConfig {
     pub client_target_ip: String,
     pub client_target_port: u16,
     pub pairing_code: String,
+    #[serde(default)]
+    pub lan_certificate: String,
     pub printer: PrinterConfig,
 }
 
@@ -62,6 +64,7 @@ impl Default for LocalConfig {
             client_target_ip: "127.0.0.1".to_string(),
             client_target_port: DEFAULT_LAN_PORT,
             pairing_code: String::new(),
+            lan_certificate: String::new(),
             printer: PrinterConfig::default(),
         }
     }

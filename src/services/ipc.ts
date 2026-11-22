@@ -81,6 +81,20 @@ export function extractErrorMessage(err: unknown): string {
   return String(err);
 }
 
+function parseIpcError(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+}
+
+export class IpcError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+  }
+}
+
 async function callCommand<T>(
   cmd: string,
   args?: Record<string, unknown>,
@@ -100,7 +114,13 @@ async function callCommand<T>(
         window.dispatchEvent(new CustomEvent("muditamart:session-expired"));
       }
     }
-    throw new Error(message);
+    const response = typeof err === "string" ? parseIpcError(err) : err;
+    const code =
+      response && typeof response === "object" && "code" in response
+        && typeof response.code === "string"
+        ? response.code
+        : undefined;
+    throw new IpcError(message, code);
   }
 }
 

@@ -16,16 +16,17 @@ use crate::models::{
     UpsertUserRequest, User, VoidSaleRequest,
 };
 use crate::services::core_service::CoreService;
+use crate::services::permissions::{Permission, require_permission};
 use axum::{
     extract::{Path, Query, State},
     http::HeaderMap,
     routing::{delete, get, post, put},
     Json, Router,
 };
+use axum_server::tls_rustls::{RustlsConfig, from_tcp_rustls};
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 use std::sync::Arc;
-use tower_http::cors::CorsLayer;
 
 #[derive(Clone)]
 pub struct LanServerState {
@@ -171,7 +172,6 @@ pub fn build_lan_router(state: LanServerState) -> Router {
             get(handle_get_product_price_tiers).put(handle_set_product_price_tiers),
         )
         .layer(axum::extract::DefaultBodyLimit::max(25 * 1024 * 1024))
-        .layer(CorsLayer::permissive())
         .with_state(state)
 }
 
@@ -179,6 +179,7 @@ pub async fn spawn_lan_server(
     core: Arc<CoreService>,
     server_terminal_name: String,
     bind_addr: &str,
+    tls: RustlsConfig,
 ) -> AppResult<(SocketAddr, tokio::task::JoinHandle<()>)> {
     let listener = tokio::net::TcpListener::bind(bind_addr).await?;
     let local_addr = listener.local_addr()?;
@@ -186,8 +187,9 @@ pub async fn spawn_lan_server(
         core,
         server_terminal_name,
     });
+    let server = from_tcp_rustls(listener.into_std()?, tls)?;
     let handle = tokio::spawn(async move {
-        if let Err(e) = axum::serve(listener, router).await {
+        if let Err(e) = server.serve(router.into_make_service()).await {
             eprintln!("Axum LAN Server terminated: {e}");
         }
     });
@@ -449,8 +451,8 @@ async fn handle_consume_held_bill(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> AppResult<Json<RecalledHeldBill>> {
-    let _ = authenticate_request(&state.core, &headers)?;
-    let recalled = state.core.consume_held_bill(&id)?;
+    let (user, terminal_name) = authenticate_request(&state.core, &headers)?;
+    let recalled = state.core.consume_held_bill(&user, &terminal_name, &id)?;
     Ok(Json(recalled))
 }
 
@@ -582,9 +584,7 @@ async fn handle_get_active_shift(
         .as_deref()
         .filter(|s| !s.trim().is_empty())
         .unwrap_or(&terminal_name);
-    let shift = state
-        .core
-        .get_active_shift_by_terminal_or_cashier(Some(target_terminal), &user.id)?;
+    let shift = state.core.get_active_shift(&user, target_terminal)?;
     Ok(Json(shift))
 }
 
@@ -643,7 +643,8 @@ async fn handle_list_opname_sessions(
     headers: HeaderMap,
     Query(query): Query<OpnameQuery>,
 ) -> AppResult<Json<Vec<StockOpnameSession>>> {
-    let _ = authenticate_request(&state.core, &headers)?;
+    let (user, _) = authenticate_request(&state.core, &headers)?;
+    require_permission(&user, Permission::ViewStockReport)?;
     let sessions = state.core.list_opname_sessions(query.status.as_deref())?;
     Ok(Json(sessions))
 }
@@ -653,7 +654,8 @@ async fn handle_get_opname_session_detail(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> AppResult<Json<OpnameSessionDetail>> {
-    let _ = authenticate_request(&state.core, &headers)?;
+    let (user, _) = authenticate_request(&state.core, &headers)?;
+    require_permission(&user, Permission::ViewStockReport)?;
     let detail = state.core.get_opname_session_detail(&id)?;
     Ok(Json(detail))
 }

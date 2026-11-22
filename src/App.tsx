@@ -25,6 +25,7 @@ const AppShell: React.FC = () => {
     canManageUsers,
     loadingAuth,
   } = useAuth();
+  const [repairLan, setRepairLan] = useState(false);
   const [activeTab, setActiveTab] = useState<AppNavTab>("POS");
 
   // Alihkan ke tab awal yang sesuai saat pengguna login atau peran berubah
@@ -72,8 +73,16 @@ const AppShell: React.FC = () => {
     return <SetupWizardPage />;
   }
 
+  if (mode === "CLIENT" && terminalStatus && (repairLan || !terminalStatus.config.lan_certificate)) {
+    return <SetupWizardPage
+      clientConfig={terminalStatus.config}
+      onClientSaved={() => setRepairLan(false)}
+      onCancel={terminalStatus.config.lan_certificate ? () => setRepairLan(false) : undefined}
+    />;
+  }
+
   if (!user) {
-    return <LoginPage />;
+    return <LoginPage onRepairLan={mode === "CLIENT" ? () => setRepairLan(true) : undefined} />;
   }
 
   return (

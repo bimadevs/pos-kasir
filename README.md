@@ -12,7 +12,7 @@
 
 **POS-Kasir** adalah aplikasi *Point-of-Sale* (kasir) desktop *offline-first* berkinerja tinggi untuk operasional ritel minimarket, dibangun menggunakan **Tauri v2 (Rust)** pada sisi backend dan **React 19 + TypeScript + Tailwind CSS v4** pada sisi frontend.
 
-Aplikasi ini dirancang dengan arsitektur **Dual-Mode LAN** dalam satu paket instalasi (*single binary installer*): komputer kasir utama dapat beroperasi sebagai **Server Terminal** (menyimpan database SQLite `WAL` terpusat dan menjalankan server HTTP `Axum` di jaringan lokal), sementara 3–5 komputer kasir tambahan dapat terhubung secara *real-time* sebagai **Client Terminal** tanpa memerlukan koneksi internet maupun instalasi server database terpisah.
+Aplikasi ini dirancang dengan arsitektur **Dual-Mode LAN** dalam satu paket instalasi (*single binary installer*): komputer kasir utama dapat beroperasi sebagai **Server Terminal** (menyimpan database SQLite `WAL` terpusat dan menjalankan server HTTPS `Axum` di jaringan lokal), sementara 3–5 komputer kasir tambahan dapat terhubung secara *real-time* sebagai **Client Terminal** tanpa memerlukan koneksi internet maupun instalasi server database terpisah.
 
 ---
 
@@ -29,11 +29,18 @@ Setiap *push* ke branch `main` secara otomatis diuji dan di-*build* menggunakan 
 
 ---
 
+## Upgrade dari v1.x
+
+1. Saat kasir berhenti bertransaksi, buat cadangan database Server Terminal. Nama file tanpa path disimpan di folder data aplikasi.
+2. Pasang versi baru di Server Terminal, lalu masuk sebagai Admin. Buka **Pengaturan** dan salin sertifikat LAN publik serta Pairing Code langsung dari Server Terminal.
+3. Pasang versi yang sama di setiap Client Terminal, lalu isi sertifikat di layar pairing ulang. Konfigurasi printer dan nama terminal tetap tersimpan. Koneksi menggunakan port TCP 3847 secara default.
+4. Uji transaksi, pencetakan, tutup shift, dan restore ke database uji. Jika sebelumnya memakai data contoh, periksa katalog dan stok awal sebelum melayani pelanggan.
+
 ## Fitur Utama
 
 ### 1. Topologi Dual-Mode LAN (`Server Terminal` & `Client Terminal`)
 - **First-Run Setup Wizard**: Saat dijalankan pertama kali (`UNCONFIGURED`), aplikasi memandu pemilihan peran terminal (**Server Terminal** atau **Client Terminal**).
-- **Sinkronisasi Real-Time via LAN**: Seluruh terminal kasir membaca stok produk yang sama, memproses transaksi secara atomik, dan berbagi antrean **Held Bill** melalui REST API lokal (`Axum` port `9876`) yang diamankan dengan **Pairing Code** (`X-Setup-Pairing-Code`) dan token sesi pengguna.
+- **Sinkronisasi Real-Time via LAN**: Seluruh terminal kasir membaca stok produk yang sama, memproses transaksi secara atomik, dan berbagi antrean **Held Bill** melalui REST API lokal (`Axum` port `3847`) yang diamankan dengan **Pairing Code** (`X-Pairing-Code`) dan token sesi pengguna.
 - **Proteksi Penutupan Server (`System Tray`)**: Menutup jendela aplikasi pada **Server Terminal** otomatis menyembunyikan aplikasi ke *System Tray* agar koneksi kasir **Client Terminal** lain tidak terputus secara tidak sengaja.
 
 ### 2. Ergonomi Kasir *Keyboard-First* & *USB HID Barcode Scanner*
@@ -79,7 +86,7 @@ flowchart LR
         S_UI["React 19 + TypeScript UI"]
         S_IPC["Tauri v2 IPC Commands"]
         S_DISP["BackendDispatcher (Mode: SERVER)"]
-        S_AXUM["Axum HTTP LAN Server (:9876)"]
+        S_AXUM["Axum HTTPS LAN Server (:3847)"]
         S_CORE["CoreService & AuthService"]
         S_DB[("SQLite 3 (WAL Mode)")]
         S_HW["Local ESC/POS & Spooler"]
@@ -89,7 +96,7 @@ flowchart LR
         S_IPC --> S_HW
     end
 
-    C_DISP -- "HTTP JSON /api/v1/* (LAN)" --> S_AXUM
+    C_DISP -- "HTTPS JSON /api/v1/* (LAN)" --> S_AXUM
 ```
 
 ---
@@ -118,7 +125,7 @@ flowchart LR
 | :--- | :--- |
 | **Desktop Runtime** | [Tauri v2](https://v2.tauri.app/) (Rust Backend + OS Native WebView) |
 | **Frontend** | React 19, TypeScript 5.8, Vite, Tailwind CSS v4, Lucide Icons |
-| **Backend & Concurrency** | Rust (2021 Edition), Tokio (Async Runtime), Axum 0.8 (LAN HTTP Server), Reqwest (LAN HTTP Client) |
+| **Backend & Concurrency** | Rust (2021 Edition), Tokio (Async Runtime), Axum 0.8 (LAN HTTPS Server), Reqwest (LAN HTTPS Client) |
 | **Database** | SQLite 3 via `rusqlite` (`bundled`, `journal_mode = WAL`, `foreign_keys = ON`) |
 | **Keamanan & Kriptografi** | Argon2id (`argon2` + `password-hash`) untuk Password & PIN Otorisasi Admin |
 | **Perangkat Keras** | Raw ESC/POS Byte Builder, Win32 Print Spooler (`windows-sys`), Virtual Thermal Printer Simulator, Web Audio API |

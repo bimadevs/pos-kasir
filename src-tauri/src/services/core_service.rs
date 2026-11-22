@@ -155,14 +155,6 @@ impl CoreService {
         terminal_name: &str,
         now: &str,
     ) -> AppResult<()> {
-        // Akun Cashier sampel untuk mempermudah pengujian multi-role
-        let cashier_hash = hash_secret("kasir123")?;
-        tx.execute(
-            "INSERT OR IGNORE INTO users (id, username, full_name, password_hash, pin_hash, role, is_active, created_at, updated_at)
-             VALUES (?1, 'kasir1', 'Siti (Kasir Pagi)', ?2, NULL, 'CASHIER', 1, ?3, ?3)",
-            params![Uuid::new_v4().to_string(), cashier_hash, now],
-        )?;
-
         let sample_products: &[(&str, &str, &str, &str, &str, i64, i64, &str, i64, i64)] = &[
             (
                 "SKU-001",
@@ -1277,6 +1269,10 @@ impl CoreService {
 
     pub fn get_product_price_tiers(&self, product_id: &str) -> AppResult<Vec<ProductPriceTier>> {
         let conn = self.db.lock_conn()?;
+        Self::fetch_price_tiers(&conn, product_id)
+    }
+
+    fn fetch_price_tiers(conn: &Connection, product_id: &str) -> AppResult<Vec<ProductPriceTier>> {
         let mut stmt = conn.prepare(
             "SELECT id, product_id, min_quantity, tier_price, created_at, updated_at
              FROM product_price_tiers WHERE product_id = ?1 ORDER BY min_quantity ASC",
@@ -1982,27 +1978,27 @@ impl CoreService {
         // Algoritma 5.1 SYSTEM-DESIGN: Buka transaksi dengan BEGIN IMMEDIATE
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
 
-        let active_shift_id: Option<String> = {
-            let by_cashier: Option<String> = tx
-                .query_row(
-                    "SELECT id FROM cashier_shifts WHERE cashier_id = ?1 AND status = 'OPEN' ORDER BY opened_at DESC LIMIT 1",
-                    params![actor.id],
-                    |r| r.get(0),
-                )
-                .optional()?;
-            if by_cashier.is_some() {
-                by_cashier
-            } else if !terminal_name.trim().is_empty() {
-                tx.query_row(
-                    "SELECT id FROM cashier_shifts WHERE terminal_name = ?1 AND status = 'OPEN' ORDER BY opened_at DESC LIMIT 1",
-                    params![terminal_name.trim()],
-                    |r| r.get(0),
-                )
-                .optional()?
-            } else {
-                None
+        let sale_id = req.payment_id.to_string();
+        if let Some(mut receipt) = Self::get_sale_receipt_conn(&tx, actor, &sale_id, false)? {
+            let same_items = receipt.items.len() == merged_items.len()
+                && receipt
+                    .items
+                    .iter()
+                    .all(|item| merged_items.contains(&(item.product_id.clone(), item.quantity)));
+            if receipt.sale.cashier_id != actor.id
+                || receipt.sale.terminal_name != terminal_name
+                || receipt.sale.cash_received != req.cash_received
+                || !same_items
+            {
+                return Err(AppError::Conflict(
+                    "ID pembayaran sudah digunakan untuk transaksi lain.".into(),
+                ));
             }
-        };
+            receipt.is_reprint = receipt.sale.status == SaleStatus::VOIDED;
+            return Ok(receipt);
+        }
+
+        let active_shift_id = Self::active_shift_conn(&tx, actor, terminal_name)?.map(|s| s.id);
 
         if actor.role == UserRole::CASHIER && active_shift_id.is_none() {
             return Err(AppError::Validation(
@@ -2010,7 +2006,6 @@ impl CoreService {
             ));
         }
 
-        let sale_id = Uuid::new_v4().to_string();
         let mut subtotal: i64 = 0;
         let mut discount_total: i64 = 0;
         let mut line_items: Vec<SaleLineItem> = Vec::with_capacity(merged_items.len());
@@ -2087,23 +2082,7 @@ impl CoreService {
 
             let discount_type = DiscountType::from_str(&disc_type_str)?;
 
-            // Load tiered pricing for this product
-            let mut tiers_stmt = tx.prepare(
-                "SELECT id, product_id, min_quantity, tier_price, created_at, updated_at
-                 FROM product_price_tiers WHERE product_id = ?1 ORDER BY min_quantity ASC",
-            )?;
-            let product_tiers = tiers_stmt
-                .query_map(params![pid], |r| {
-                    Ok(ProductPriceTier {
-                        id: r.get(0)?,
-                        product_id: r.get(1)?,
-                        min_quantity: r.get(2)?,
-                        tier_price: r.get(3)?,
-                        created_at: r.get(4)?,
-                        updated_at: r.get(5)?,
-                    })
-                })?
-                .collect::<Result<Vec<_>, _>>()?;
+            let product_tiers = Self::fetch_price_tiers(&tx, &pid)?;
 
             let (calc, applied_tier) = calculate_line_item_with_tiers(
                 cost_price,
@@ -2262,6 +2241,12 @@ impl CoreService {
             created_at: now,
         };
 
+        if !role_has(actor.role, Permission::ViewCostPrice) {
+            for item in &mut line_items {
+                item.cost_price_snapshot = 0;
+            }
+        }
+
         Ok(ReceiptData {
             store_name,
             store_address,
@@ -2378,7 +2363,17 @@ impl CoreService {
         is_reprint: bool,
     ) -> AppResult<ReceiptData> {
         let conn = self.db.lock_conn()?;
-        let sale = conn
+        Self::get_sale_receipt_conn(&conn, actor, sale_id, is_reprint)?
+            .ok_or_else(|| AppError::NotFound("Transaksi tidak ditemukan.".into()))
+    }
+
+    fn get_sale_receipt_conn(
+        conn: &Connection,
+        actor: &User,
+        sale_id: &str,
+        is_reprint: bool,
+    ) -> AppResult<Option<ReceiptData>> {
+        let Some(sale) = conn
             .query_row(
                 "SELECT id, receipt_number, cashier_id, cashier_name_snapshot, terminal_name,
                         subtotal, discount_total, total_amount, cash_received, change_amount,
@@ -2388,9 +2383,12 @@ impl CoreService {
                 params![sale_id],
                 Self::map_sale_row,
             )
-            .map_err(|_| AppError::NotFound("Transaksi tidak ditemukan.".to_string()))?;
+            .optional()?
+        else {
+            return Ok(None);
+        };
 
-        let items = Self::fetch_line_items_for_sale(&conn, &sale.id, actor.role)?;
+        let items = Self::fetch_line_items_for_sale(conn, &sale.id, actor.role)?;
         let (store_name, store_address, store_phone, receipt_footer): (
             String,
             String,
@@ -2403,7 +2401,7 @@ impl CoreService {
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )?;
 
-        Ok(ReceiptData {
+        Ok(Some(ReceiptData {
             store_name,
             store_address,
             store_phone,
@@ -2411,7 +2409,7 @@ impl CoreService {
             sale,
             items,
             is_reprint,
-        })
+        }))
     }
 
     /// Algoritma 5.2 SYSTEM-DESIGN: Pembatalan transaksi (`Void`) hari ini dengan verifikasi PIN Admin.
@@ -2490,7 +2488,7 @@ impl CoreService {
 
         if let Some(ref sid) = shift_id {
             tx.execute(
-                "UPDATE cashier_shifts SET cash_sales_total = MAX(0, cash_sales_total - ?1), updated_at = ?2 WHERE id = ?3",
+                "UPDATE cashier_shifts SET cash_sales_total = MAX(0, cash_sales_total - ?1), updated_at = ?2 WHERE id = ?3 AND status = 'OPEN'",
                 params![total_amount, now, sid],
             )?;
         }
@@ -2631,7 +2629,7 @@ impl CoreService {
              ORDER BY hbi.rowid ASC",
         )?;
 
-        let items = stmt
+        let mut items = stmt
             .query_map(params![held_bill_id], |r| {
                 let selling_price: i64 = r.get(6)?;
                 let disc_type_str: String = r.get(7)?;
@@ -2663,15 +2661,25 @@ impl CoreService {
                     quantity,
                     current_stock,
                     is_active,
+                    price_tiers: Vec::new(),
                     stock_sufficient: is_active && current_stock >= quantity,
                 })
             })?
             .collect::<Result<Vec<_>, _>>()?;
 
-        let estimated_total: i64 = items
-            .iter()
-            .map(|i| i.effective_unit_price * i.quantity)
-            .sum();
+        let mut estimated_total = 0;
+        for item in &mut items {
+            item.price_tiers = Self::fetch_price_tiers(conn, &item.product_id)?;
+            let (calc, _) = calculate_line_item_with_tiers(
+                0,
+                item.selling_price,
+                item.discount_type,
+                item.discount_value,
+                item.quantity,
+                Some(&item.price_tiers),
+            )?;
+            estimated_total += calc.line_subtotal;
+        }
 
         Ok(HeldBill {
             id,
@@ -2704,9 +2712,31 @@ impl CoreService {
         Ok(list)
     }
 
-    pub fn consume_held_bill(&self, held_bill_id: &str) -> AppResult<RecalledHeldBill> {
+    pub fn consume_held_bill(
+        &self,
+        actor: &User,
+        terminal_name: &str,
+        held_bill_id: &str,
+    ) -> AppResult<RecalledHeldBill> {
+        require_permission(actor, Permission::AccessPos)?;
         let mut conn = self.db.lock_conn()?;
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+
+        let existing: Option<(String, String, String)> = tx
+            .query_row(
+                "SELECT cashier_id, terminal_name, recall_json FROM held_bill_recalls WHERE held_bill_id = ?1",
+                [held_bill_id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .optional()?;
+        if let Some((cashier_id, claimed_terminal, json)) = existing {
+            if cashier_id != actor.id || claimed_terminal != terminal_name {
+                return Err(AppError::Conflict(
+                    "Pesanan sudah dipanggil di terminal lain.".into(),
+                ));
+            }
+            return Ok(serde_json::from_str(&json)?);
+        }
 
         let held_bill = Self::fetch_held_bill_by_id(&tx, held_bill_id)?;
         let mut warnings = Vec::new();
@@ -2733,13 +2763,15 @@ impl CoreService {
             }
         }
 
+        let recalled = RecalledHeldBill { held_bill, warnings };
+        tx.execute(
+            "INSERT INTO held_bill_recalls (held_bill_id, cashier_id, terminal_name, recall_json)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![held_bill_id, actor.id, terminal_name, serde_json::to_string(&recalled)?],
+        )?;
         tx.execute("DELETE FROM held_bills WHERE id = ?1", params![held_bill_id])?;
         tx.commit()?;
-
-        Ok(RecalledHeldBill {
-            held_bill,
-            warnings,
-        })
+        Ok(recalled)
     }
 
     pub fn delete_held_bill(&self, held_bill_id: &str) -> AppResult<()> {
@@ -2806,7 +2838,7 @@ impl CoreService {
             .query_row(
                 "SELECT
                     COALESCE(SUM(sli.selling_price_snapshot * sli.quantity), 0),
-                    COALESCE(SUM(sli.unit_discount_amount * sli.quantity), 0),
+                    COALESCE(SUM(sli.selling_price_snapshot * sli.quantity - sli.subtotal), 0),
                     COALESCE(SUM(sli.subtotal), 0),
                     COALESCE(SUM(sli.cost_price_snapshot * sli.quantity), 0)
                  FROM sale_line_items sli
@@ -2976,7 +3008,7 @@ impl CoreService {
         let (gross_sales, total_discount, net_sales): (i64, i64, i64) = conn.query_row(
             "SELECT
                 COALESCE(SUM(sli.selling_price_snapshot * sli.quantity), 0),
-                COALESCE(SUM(sli.unit_discount_amount * sli.quantity), 0),
+                COALESCE(SUM(sli.selling_price_snapshot * sli.quantity - sli.subtotal), 0),
                 COALESCE(SUM(sli.subtotal), 0)
              FROM sale_line_items sli
              JOIN sales s ON s.id = sli.sale_id
@@ -3042,7 +3074,7 @@ impl CoreService {
             let (d_gross, d_disc, d_net): (i64, i64, i64) = conn.query_row(
                 "SELECT
                     COALESCE(SUM(sli.selling_price_snapshot * sli.quantity), 0),
-                    COALESCE(SUM(sli.unit_discount_amount * sli.quantity), 0),
+                    COALESCE(SUM(sli.selling_price_snapshot * sli.quantity - sli.subtotal), 0),
                     COALESCE(SUM(sli.subtotal), 0)
                  FROM sale_line_items sli
                  JOIN sales s ON s.id = sli.sale_id
@@ -3137,7 +3169,7 @@ impl CoreService {
         let (gross_sales, total_discount, net_sales, total_cogs): (i64, i64, i64, i64) = conn.query_row(
             "SELECT
                 COALESCE(SUM(sli.selling_price_snapshot * sli.quantity), 0),
-                COALESCE(SUM(sli.unit_discount_amount * sli.quantity), 0),
+                COALESCE(SUM(sli.selling_price_snapshot * sli.quantity - sli.subtotal), 0),
                 COALESCE(SUM(sli.subtotal), 0),
                 COALESCE(SUM(sli.cost_price_snapshot * sli.quantity), 0)
              FROM sale_line_items sli
@@ -3391,105 +3423,97 @@ impl CoreService {
 
     pub fn backup_database(&self, actor: &User, target_path: &Path) -> AppResult<String> {
         require_permission(actor, Permission::ManageStoreSettings)?;
-        if let Some(parent) = target_path.parent() {
-            std::fs::create_dir_all(parent)?;
+        if let (Some(db_path), Ok(target)) = (self.db.db_path(), target_path.canonicalize()) {
+            let live = db_path.canonicalize()?;
+            let live_name = live.file_name().unwrap_or_default().to_string_lossy();
+            if target == live
+                || (target.parent() == live.parent()
+                    && ["-wal", "-shm", "-journal"].iter().any(|suffix| {
+                        target.file_name().unwrap_or_default().to_string_lossy()
+                            == format!("{live_name}{suffix}")
+                    }))
+            {
+                return Err(AppError::Validation(
+                    "Gunakan lokasi cadangan di luar file database aktif.".into(),
+                ));
+            }
         }
-        if target_path.exists() {
-            std::fs::remove_file(target_path)?;
-        }
-        let target_str = target_path.to_string_lossy().to_string();
         let conn = self.db.lock_conn()?;
-        conn.execute("VACUUM INTO ?1", params![target_str])?;
-        Ok(target_str)
+        Self::write_database_snapshot(&conn, target_path)?;
+        Ok(target_path.to_string_lossy().into_owned())
+    }
+
+    fn write_database_snapshot(conn: &Connection, target_path: &Path) -> AppResult<()> {
+        let parent = target_path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        std::fs::create_dir_all(parent)?;
+        let staging = tempfile::NamedTempFile::new_in(parent)?;
+        conn.execute("VACUUM INTO ?1", params![staging.path().to_string_lossy()])?;
+        staging.as_file().sync_all()?;
+        staging.persist(target_path).map_err(|err| err.error)?;
+        Ok(())
     }
 
     pub fn restore_database(&self, actor: &User, source_path: &Path) -> AppResult<()> {
         require_permission(actor, Permission::ManageStoreSettings)?;
-        if !source_path.exists() {
-            return Err(AppError::NotFound(
-                "File cadangan database tidak ditemukan.".to_string(),
+        let source =
+            Connection::open_with_flags(source_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let initialized: bool = source
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM store_settings WHERE id = 1)",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|_| {
+                AppError::Validation("File ini bukan cadangan Mudita Mart yang valid.".into())
+            })?;
+        if !initialized {
+            return Err(AppError::Validation(
+                "Cadangan belum diinisialisasi.".into(),
             ));
         }
 
-        // Validasi terlebih dahulu bahwa source_path adalah file SQLite Mudita Mart yang sah
-        {
-            let src_conn = Connection::open(source_path)?;
-            let store_count: i64 = src_conn
-                .query_row("SELECT COUNT(*) FROM store_settings", [], |r| r.get(0))
-                .map_err(|_| {
-                    AppError::Validation(
-                        "File yang dipilih bukan database cadangan Mudita Mart yang valid."
-                            .to_string(),
-                    )
-                })?;
-            if store_count == 0 {
-                return Err(AppError::Validation(
-                    "Database cadangan kosong atau belum terinisialisasi.".to_string(),
-                ));
-            }
+        let staging = tempfile::NamedTempFile::new()?;
+        source.backup(rusqlite::DatabaseName::Main, staging.path(), None)?;
+        drop(source);
+        let staged = Connection::open(staging.path())?;
+        Database::configure_and_migrate(&staged)?;
+        Database::validate_backup_schema(&staged)?;
+        let integrity: String = staged.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
+        let has_invalid_references: bool = staged.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_foreign_key_check)",
+            [],
+            |row| row.get(0),
+        )?;
+        let has_admin: bool = staged.query_row(
+            "SELECT EXISTS(SELECT 1 FROM users WHERE role = 'ADMIN' AND is_active = 1)",
+            [],
+            |row| row.get(0),
+        )?;
+        if integrity != "ok" || has_invalid_references || !has_admin {
+            return Err(AppError::Validation(
+                "Cadangan rusak atau tidak memiliki Admin aktif.".into(),
+            ));
         }
+        staged.execute("DELETE FROM user_sessions", [])?;
+        staged.close().map_err(|(_, err)| err)?;
 
-        let source_str = source_path.to_string_lossy().to_string();
         let mut conn = self.db.lock_conn()?;
-        conn.execute("ATTACH DATABASE ?1 AS backup_src", params![source_str])?;
-
-        let restore_result = (|| -> AppResult<()> {
-            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            tx.execute_batch(
-                "PRAGMA foreign_keys = OFF;
-                 DELETE FROM user_sessions;
-                 DELETE FROM stock_opname_items;
-                 DELETE FROM stock_opname_sessions;
-                 DELETE FROM cash_movements;
-                 DELETE FROM cashier_shifts;
-                 DELETE FROM product_price_tiers;
-                 DELETE FROM held_bill_items;
-                 DELETE FROM held_bills;
-                 DELETE FROM sale_line_items;
-                 DELETE FROM sales;
-                 DELETE FROM stock_adjustments;
-                 DELETE FROM products;
-                 DELETE FROM users;
-                 DELETE FROM store_settings;
-
-                 INSERT INTO store_settings SELECT * FROM backup_src.store_settings;
-                 INSERT INTO users SELECT * FROM backup_src.users;
-                 INSERT INTO products SELECT * FROM backup_src.products;
-                 INSERT INTO stock_adjustments SELECT * FROM backup_src.stock_adjustments;
-                 INSERT INTO sales SELECT * FROM backup_src.sales;
-                 INSERT INTO sale_line_items SELECT * FROM backup_src.sale_line_items;
-                 INSERT INTO held_bills SELECT * FROM backup_src.held_bills;
-                 INSERT INTO held_bill_items SELECT * FROM backup_src.held_bill_items;",
+        if let Some(path) = self.db.db_path() {
+            Self::write_database_snapshot(
+                &conn,
+                &path.with_file_name("muditamart-before-restore.db"),
             )?;
-
-            for optional_table in [
-                "product_price_tiers",
-                "cashier_shifts",
-                "cash_movements",
-                "stock_opname_sessions",
-                "stock_opname_items",
-                "user_sessions",
-            ] {
-                let exists: i64 = tx.query_row(
-                    "SELECT COUNT(*) FROM backup_src.sqlite_master WHERE type = 'table' AND name = ?1",
-                    params![optional_table],
-                    |r| r.get(0),
-                )?;
-                if exists > 0 {
-                    tx.execute_batch(&format!(
-                        "INSERT INTO {optional_table} SELECT * FROM backup_src.{optional_table};"
-                    ))?;
-                }
-            }
-
-            tx.execute_batch("PRAGMA foreign_keys = ON;")?;
-            tx.commit()?;
-            let _ = self.sessions.clear_all();
-            Ok(())
-        })();
-
-        let _ = conn.execute("DETACH DATABASE backup_src", []);
-        restore_result
+        }
+        conn.restore(
+            rusqlite::DatabaseName::Main,
+            staging.path(),
+            None::<fn(rusqlite::backup::Progress)>,
+        )?;
+        self.sessions.clear_all()?;
+        Ok(())
     }
 
     // ========================================================================
@@ -3607,67 +3631,48 @@ impl CoreService {
         Ok(shift)
     }
 
-    pub fn get_active_shift(&self, cashier_id: &str) -> AppResult<Option<CashierShift>> {
+    pub fn get_active_shift(
+        &self,
+        actor: &User,
+        terminal_name: &str,
+    ) -> AppResult<Option<CashierShift>> {
+        if !role_has(actor.role, Permission::AccessPos) {
+            return Ok(None);
+        }
         let conn = self.db.lock_conn()?;
-        let shift_opt = conn
-            .query_row(
-                "SELECT id, terminal_name, cashier_id, cashier_name_snapshot, opened_at, closed_at,
-                        opening_float, cash_sales_total, cash_in_total, cash_out_total,
-                        expected_closing_cash, actual_closing_cash, cash_discrepancy,
-                        status, notes, created_at, updated_at
-                 FROM cashier_shifts
-                 WHERE cashier_id = ?1 AND status = 'OPEN'
-                 ORDER BY opened_at DESC LIMIT 1",
-                params![cashier_id],
-                Self::map_shift_row,
-            )
-            .optional()?;
-        Ok(shift_opt)
+        Self::active_shift_conn(&conn, actor, terminal_name)
     }
 
-    pub fn get_active_shift_by_terminal_or_cashier(
-        &self,
-        terminal_name: Option<&str>,
-        cashier_id: &str,
+    fn active_shift_conn(
+        conn: &Connection,
+        actor: &User,
+        terminal_name: &str,
     ) -> AppResult<Option<CashierShift>> {
-        let conn = self.db.lock_conn()?;
-        if let Some(t_name) = terminal_name.filter(|s| !s.trim().is_empty()) {
-            let shift_by_term = conn
-                .query_row(
-                    "SELECT id, terminal_name, cashier_id, cashier_name_snapshot, opened_at, closed_at,
-                            opening_float, cash_sales_total, cash_in_total, cash_out_total,
-                            expected_closing_cash, actual_closing_cash, cash_discrepancy,
-                            status, notes, created_at, updated_at
-                     FROM cashier_shifts
-                     WHERE terminal_name = ?1 AND status = 'OPEN'
-                     ORDER BY opened_at DESC LIMIT 1",
-                    params![t_name.trim()],
-                    Self::map_shift_row,
-                )
-                .optional()?;
-            if shift_by_term.is_some() {
-                return Ok(shift_by_term);
-            }
-        }
-
-        let shift_by_cashier = conn
+        Ok(conn
             .query_row(
                 "SELECT id, terminal_name, cashier_id, cashier_name_snapshot, opened_at, closed_at,
-                        opening_float, cash_sales_total, cash_in_total, cash_out_total,
-                        expected_closing_cash, actual_closing_cash, cash_discrepancy,
-                        status, notes, created_at, updated_at
-                 FROM cashier_shifts
-                 WHERE cashier_id = ?1 AND status = 'OPEN'
-                 ORDER BY opened_at DESC LIMIT 1",
-                params![cashier_id],
+                    opening_float, cash_sales_total, cash_in_total, cash_out_total,
+                    expected_closing_cash, actual_closing_cash, cash_discrepancy,
+                    status, notes, created_at, updated_at
+             FROM cashier_shifts
+             WHERE terminal_name = ?1 AND status = 'OPEN' AND (?2 OR cashier_id = ?3)
+             ORDER BY opened_at DESC LIMIT 1",
+                params![
+                    terminal_name.trim(),
+                    actor.role == UserRole::ADMIN,
+                    actor.id
+                ],
                 Self::map_shift_row,
             )
-            .optional()?;
-        Ok(shift_by_cashier)
+            .optional()?)
     }
 
     pub fn get_shift_by_id(&self, shift_id: &str) -> AppResult<CashierShift> {
         let conn = self.db.lock_conn()?;
+        Self::get_shift_by_id_conn(&conn, shift_id)
+    }
+
+    fn get_shift_by_id_conn(conn: &Connection, shift_id: &str) -> AppResult<CashierShift> {
         conn.query_row(
             "SELECT id, terminal_name, cashier_id, cashier_name_snapshot, opened_at, closed_at,
                     opening_float, cash_sales_total, cash_in_total, cash_out_total,
@@ -3709,15 +3714,17 @@ impl CoreService {
             ));
         }
 
-        let shift = self.get_shift_by_id(&req.shift_id)?;
+        let mut conn = self.db.lock_conn()?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let shift = Self::get_shift_by_id_conn(&tx, &req.shift_id)?;
+        if actor.role == UserRole::CASHIER && shift.cashier_id != actor.id {
+            return Err(AppError::Forbidden("Shift ini milik kasir lain.".into()));
+        }
         if shift.status != "OPEN" {
             return Err(AppError::Validation(
                 "Mutasi kas hanya dapat dicatat pada shift yang sedang aktif (OPEN).".to_string(),
             ));
         }
-
-        let mut conn = self.db.lock_conn()?;
-        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
 
         if norm_type == "CASH_OUT" {
             let net_cash_sales: i64 = tx.query_row(
@@ -3781,15 +3788,29 @@ impl CoreService {
     }
 
     pub fn get_shift_x_report(&self, shift_id: &str) -> AppResult<ShiftReportData> {
-        let shift = self.get_shift_by_id(shift_id)?;
         let conn = self.db.lock_conn()?;
+        let snapshot: Option<String> = conn
+            .query_row(
+                "SELECT report_json FROM shift_closing_reports WHERE shift_id = ?1",
+                [shift_id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(json) = snapshot {
+            return Ok(serde_json::from_str(&json)?);
+        }
+        Self::build_shift_report(&conn, Self::get_shift_by_id_conn(&conn, shift_id)?)
+    }
 
+    fn build_shift_report(conn: &Connection, shift: CashierShift) -> AppResult<ShiftReportData> {
+        let shift_id = &shift.id;
         let mut stmt = conn.prepare(
             "SELECT id, shift_id, movement_type, amount, reason, created_at
-             FROM cash_movements WHERE shift_id = ?1 ORDER BY created_at ASC",
+             FROM cash_movements WHERE shift_id = ?1 AND (?2 IS NULL OR julianday(created_at) <= julianday(?2))
+             ORDER BY created_at ASC",
         )?;
         let movements = stmt
-            .query_map(params![shift_id], |r| {
+            .query_map(params![shift_id, shift.closed_at], |r| {
                 Ok(CashMovement {
                     id: r.get(0)?,
                     shift_id: r.get(1)?,
@@ -3809,8 +3830,10 @@ impl CoreService {
                     COALESCE(SUM(total_amount), 0),
                     COUNT(*)
                  FROM sales
-                 WHERE shift_id = ?1 AND status = 'COMPLETED'",
-                params![shift_id],
+                 WHERE shift_id = ?1
+                   AND (?2 IS NULL OR julianday(created_at) <= julianday(?2))
+                   AND (status = 'COMPLETED' OR (status = 'VOIDED' AND julianday(voided_at) > julianday(?2)))",
+                params![shift_id, shift.closed_at],
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
             )?;
 
@@ -3819,8 +3842,9 @@ impl CoreService {
                 COUNT(*),
                 COALESCE(SUM(total_amount), 0)
              FROM sales
-             WHERE shift_id = ?1 AND status = 'VOIDED'",
-            params![shift_id],
+             WHERE shift_id = ?1 AND status = 'VOIDED'
+               AND (?2 IS NULL OR voided_at IS NULL OR julianday(voided_at) <= julianday(?2))",
+            params![shift_id, shift.closed_at],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
 
@@ -3835,7 +3859,9 @@ impl CoreService {
             }
         }
 
-        let expected_cash = shift.opening_float + total_cash_sales + total_cash_in - total_cash_out;
+        let expected_cash = shift
+            .expected_closing_cash
+            .unwrap_or(shift.opening_float + total_cash_sales + total_cash_in - total_cash_out);
 
         let (store_name, store_address, store_phone): (String, String, String) = conn.query_row(
             "SELECT store_name, store_address, store_phone FROM store_settings WHERE id = 1",
@@ -3864,7 +3890,12 @@ impl CoreService {
 
     pub fn close_shift(&self, actor: &User, req: &CloseShiftRequest) -> AppResult<CashierShift> {
         require_permission(actor, Permission::AccessPos)?;
-        let shift = self.get_shift_by_id(&req.shift_id)?;
+        let mut conn = self.db.lock_conn()?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let shift = Self::get_shift_by_id_conn(&tx, &req.shift_id)?;
+        if actor.role == UserRole::CASHIER && shift.cashier_id != actor.id {
+            return Err(AppError::Forbidden("Shift ini milik kasir lain.".into()));
+        }
         if shift.status != "OPEN" {
             if shift.status == "CLOSED" {
                 // Idempotent (Risk 1 Mitigasi): kembalikan snapshot shift yang sudah dibekukan jika terjadi retry LAN
@@ -3881,7 +3912,7 @@ impl CoreService {
             ));
         }
 
-        let report = self.get_shift_x_report(&shift.id)?;
+        let mut report = Self::build_shift_report(&tx, shift)?;
         let expected_cash = report.expected_cash;
         let cash_discrepancy = req.actual_closing_cash - expected_cash;
 
@@ -3893,8 +3924,7 @@ impl CoreService {
         }
 
         let now = Self::now_iso();
-        let conn = self.db.lock_conn()?;
-        conn.execute(
+        tx.execute(
             "UPDATE cashier_shifts
              SET status = 'CLOSED', closed_at = ?1, cash_sales_total = ?2, expected_closing_cash = ?3,
                  actual_closing_cash = ?4, cash_discrepancy = ?5, notes = ?6, updated_at = ?1
@@ -3906,12 +3936,17 @@ impl CoreService {
                 req.actual_closing_cash,
                 cash_discrepancy,
                 notes_cleaned,
-                shift.id
+                report.shift.id
             ],
         )?;
 
-        drop(conn);
-        self.get_shift_by_id(&shift.id)
+        report.shift = Self::get_shift_by_id_conn(&tx, &req.shift_id)?;
+        tx.execute(
+            "INSERT INTO shift_closing_reports (shift_id, report_json) VALUES (?1, ?2)",
+            params![req.shift_id, serde_json::to_string(&report)?],
+        )?;
+        tx.commit()?;
+        Ok(report.shift)
     }
 
     pub fn list_shifts(
@@ -4086,7 +4121,7 @@ impl CoreService {
         .map_err(|_| AppError::NotFound("Sesi stok opname tidak ditemukan.".to_string()))
     }
 
-    pub fn list_opname_sessions(
+    pub(crate) fn list_opname_sessions(
         &self,
         status: Option<&str>,
     ) -> AppResult<Vec<StockOpnameSession>> {
@@ -4119,7 +4154,10 @@ impl CoreService {
         }
     }
 
-    pub fn get_opname_session_detail(&self, session_id: &str) -> AppResult<OpnameSessionDetail> {
+    pub(crate) fn get_opname_session_detail(
+        &self,
+        session_id: &str,
+    ) -> AppResult<OpnameSessionDetail> {
         let session = self.get_opname_session_by_id(session_id)?;
         let conn = self.db.lock_conn()?;
         let mut stmt = conn.prepare(
@@ -4576,6 +4614,7 @@ mod tests {
                 &admin,
                 "Kasir 1",
                 &CreateSaleRequest {
+                    payment_id: uuid::Uuid::new_v4(),
                     items: vec![
                         SaleItemInput {
                             product_id: p1.id.clone(),
@@ -4609,6 +4648,7 @@ mod tests {
             &admin,
             "Kasir 1",
             &CreateSaleRequest {
+                payment_id: uuid::Uuid::new_v4(),
                 items: vec![
                     SaleItemInput {
                         product_id: p1.id.clone(),
@@ -4660,6 +4700,7 @@ mod tests {
                 &admin,
                 "Kasir 1",
                 &CreateSaleRequest {
+                    payment_id: uuid::Uuid::new_v4(),
                     items: vec![SaleItemInput {
                         product_id: prod.id.clone(),
                         quantity: 2,
@@ -4755,6 +4796,7 @@ mod tests {
                 &admin,
                 "Kasir 2",
                 &CreateSaleRequest {
+                    payment_id: uuid::Uuid::new_v4(),
                     items: vec![SaleItemInput {
                         product_id: prod.id.clone(),
                         quantity: 2,
@@ -4765,7 +4807,15 @@ mod tests {
             .unwrap();
 
         // Saat Held Bill Ibu Ani dipanggil kembali, sistem mendeteksi stok kini sisa 1 (< 2)
-        let recalled = service.consume_held_bill(&held.id).unwrap();
+        let recalled = service.consume_held_bill(&admin, "Kasir 1", &held.id).unwrap();
+        assert_eq!(
+            service.consume_held_bill(&admin, "Kasir 1", &held.id).unwrap(),
+            recalled
+        );
+        assert!(matches!(
+            service.consume_held_bill(&admin, "Kasir 2", &held.id),
+            Err(AppError::Conflict(_))
+        ));
         assert_eq!(recalled.held_bill.items[0].current_stock, 1);
         assert!(!recalled.held_bill.items[0].stock_sufficient);
         assert_eq!(recalled.warnings.len(), 1);
@@ -4803,6 +4853,7 @@ mod tests {
                 &admin,
                 "Kasir 1",
                 &CreateSaleRequest {
+                    payment_id: uuid::Uuid::new_v4(),
                     items: vec![SaleItemInput {
                         product_id: prod.id.clone(),
                         quantity: 4,
@@ -5091,11 +5142,31 @@ mod tests {
             )
             .unwrap();
 
+        assert!(
+            service
+                .get_active_shift(&cashier, "Kasir 2")
+                .unwrap()
+                .is_none()
+        );
+        let cross_terminal_sale = service.create_sale(
+            &cashier,
+            "Kasir 2",
+            &CreateSaleRequest {
+                payment_id: uuid::Uuid::new_v4(),
+                items: vec![SaleItemInput {
+                    product_id: prod.id.clone(),
+                    quantity: 1,
+                }],
+                cash_received: 20_000,
+            },
+        );
+        assert!(matches!(cross_terminal_sale, Err(AppError::Validation(_))));
         let sale_receipt = service
             .create_sale(
                 &cashier,
                 "Kasir 1",
                 &CreateSaleRequest {
+                    payment_id: uuid::Uuid::new_v4(),
                     items: vec![SaleItemInput {
                         product_id: prod.id.clone(),
                         quantity: 1,
@@ -5143,6 +5214,21 @@ mod tests {
             .unwrap();
         assert_eq!(closed_again.status, "CLOSED");
         assert_eq!(closed_again.actual_closing_cash, Some(70_000));
+        let closed_report = service.get_shift_x_report(&shift.id).unwrap();
+        service
+            .void_sale(
+                &cashier,
+                &VoidSaleRequest {
+                    sale_id: sale_receipt.sale.id,
+                    admin_pin: "123456".into(),
+                    void_reason: "Barang dikembalikan setelah tutup shift".into(),
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            service.get_shift_x_report(&shift.id).unwrap(),
+            closed_report
+        );
     }
 
     #[test]
@@ -5388,6 +5474,7 @@ mod tests {
                 &admin,
                 "Kasir Server",
                 &CreateSaleRequest {
+                    payment_id: uuid::Uuid::new_v4(),
                     items: vec![SaleItemInput {
                         product_id: prod.id.clone(),
                         quantity: 3,
@@ -5407,6 +5494,7 @@ mod tests {
                 &admin,
                 "Kasir Server",
                 &CreateSaleRequest {
+                    payment_id: uuid::Uuid::new_v4(),
                     items: vec![SaleItemInput {
                         product_id: prod.id.clone(),
                         quantity: 6,
@@ -5420,6 +5508,57 @@ mod tests {
         assert_eq!(receipt_tiered.items[0].applied_tier_min_qty, Some(5));
         assert_eq!(receipt_tiered.items[0].applied_tier_price, Some(4_000));
         assert_eq!(receipt_tiered.items[0].subtotal, 24_000);
+        let today = CoreService::today_date_str();
+        let filter = SalesReportFilter {
+            start_date: today.clone(),
+            end_date: today,
+            cashier_id: None,
+            terminal_name: None,
+        };
+        assert_eq!(
+            service
+                .get_sales_report(&admin, &filter)
+                .unwrap()
+                .total_discount,
+            7_500
+        );
+        assert_eq!(
+            service
+                .get_financial_report(&admin, &filter)
+                .unwrap()
+                .total_discount,
+            7_500
+        );
+        assert_eq!(
+            service
+                .get_profit_report(&admin, &filter)
+                .unwrap()
+                .total_discount,
+            7_500
+        );
+        let held = service
+            .create_held_bill(
+                &admin,
+                "Kasir Server",
+                &CreateHeldBillRequest {
+                    hold_label: "Pesanan grosir".into(),
+                    items: vec![HeldBillItemInput {
+                        product_id: prod.id,
+                        quantity: 6,
+                    }],
+                },
+            )
+            .unwrap();
+        assert_eq!(held.estimated_total, 24_000);
+        assert_eq!(
+            service
+                .consume_held_bill(&admin, "Kasir Server", &held.id)
+                .unwrap()
+                .held_bill
+                .items[0]
+                .price_tiers,
+            tiers
+        );
     }
 
     #[test]
@@ -5733,6 +5872,7 @@ mod tests {
                 &admin,
                 "Terminal Server",
                 &CreateSaleRequest {
+                    payment_id: uuid::Uuid::new_v4(),
                     items: vec![
                         SaleItemInput {
                             product_id: minyak.id.clone(),

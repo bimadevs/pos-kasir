@@ -12,7 +12,7 @@ import { useAuth } from "../context/AuthContext";
 import { useTerminal } from "../context/TerminalContext";
 import { APP_VERSION_LABEL } from "../version";
 
-export const LoginPage: React.FC = () => {
+export const LoginPage: React.FC<{ onRepairLan?: () => void }> = ({ onRepairLan }) => {
   const { login } = useAuth();
   const { terminalStatus } = useTerminal();
 
@@ -140,7 +140,7 @@ export const LoginPage: React.FC = () => {
 
             <button
               type="submit"
-              disabled={submitting || !lanConnected}
+              disabled={submitting || (!isServer && !lanConnected)}
               className="w-full mt-2 h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-[0.98] disabled:opacity-50 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-all disabled:cursor-not-allowed disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30"
             >
               <LogIn className="w-4 h-4" />
@@ -148,13 +148,14 @@ export const LoginPage: React.FC = () => {
             </button>
           </form>
 
-          {isServer && (
-            <div className="mt-6 pt-4 border-t border-zinc-100 text-xs text-zinc-500 flex items-center justify-between">
-              <span>Pairing Code LAN Toko:</span>
-              <code className="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-900 font-mono font-bold tracking-widest shadow-2xs">
-                {cfg?.pairing_code || "-"}
-              </code>
-            </div>
+          {onRepairLan && (
+            <button
+              type="button"
+              onClick={onRepairLan}
+              className="mt-4 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-50 focus-visible:ring-2 focus-visible:ring-emerald-600"
+            >
+              Pasangkan ulang Client Terminal
+            </button>
           )}
         </div>
       </div>

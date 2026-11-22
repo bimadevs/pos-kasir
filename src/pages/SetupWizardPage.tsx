@@ -12,13 +12,23 @@ import {
 } from "lucide-react";
 import { ipc } from "../services/ipc";
 import { useTerminal } from "../context/TerminalContext";
-import type { HealthCheckResponse } from "../types/domain";
+import type { HealthCheckResponse, LocalConfig } from "../types/domain";
 import { APP_VERSION_LABEL } from "../version";
 
-export const SetupWizardPage: React.FC = () => {
+interface SetupWizardPageProps {
+  clientConfig?: LocalConfig;
+  onClientSaved?: () => void;
+  onCancel?: () => void;
+}
+
+export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
+  clientConfig,
+  onClientSaved,
+  onCancel,
+}) => {
   const { refreshTerminalStatus } = useTerminal();
   const [selectedMode, setSelectedMode] = useState<"SERVER" | "CLIENT" | null>(
-    null,
+    clientConfig ? "CLIENT" : null,
   );
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -36,13 +46,14 @@ export const SetupWizardPage: React.FC = () => {
   const [adminFullName, setAdminFullName] = useState("Budi Santoso (Owner)");
   const [adminPassword, setAdminPassword] = useState("");
   const [adminPin, setAdminPin] = useState("");
-  const [seedSampleData, setSeedSampleData] = useState(true);
+  const [seedSampleData, setSeedSampleData] = useState(false);
 
   // State Form Client Terminal
-  const [serverIp, setServerIp] = useState("192.168.1.10");
-  const [serverPort, setServerPort] = useState(3847);
-  const [pairingCode, setPairingCode] = useState("");
-  const [clientTerminalName, setClientTerminalName] = useState("Kasir 2");
+  const [serverIp, setServerIp] = useState(clientConfig?.client_target_ip ?? "192.168.1.10");
+  const [serverPort, setServerPort] = useState(clientConfig?.client_target_port ?? 3847);
+  const [pairingCode, setPairingCode] = useState(clientConfig?.pairing_code ?? "");
+  const [lanCertificate, setLanCertificate] = useState(clientConfig?.lan_certificate ?? "");
+  const [clientTerminalName, setClientTerminalName] = useState(clientConfig?.terminal_name ?? "Kasir 2");
   const [testingConn, setTestingConn] = useState(false);
   const [connResult, setConnResult] = useState<HealthCheckResponse | null>(
     null,
@@ -85,6 +96,7 @@ export const SetupWizardPage: React.FC = () => {
         server_ip: sanitizedIp,
         server_port: Number(serverPort) || 3847,
         pairing_code: pairingCode.trim().toUpperCase(),
+        lan_certificate: lanCertificate.trim(),
         terminal_name: clientTerminalName.trim() || "Kasir 2",
       });
       setConnResult(res);
@@ -105,9 +117,11 @@ export const SetupWizardPage: React.FC = () => {
         server_ip: sanitizedIp,
         server_port: Number(serverPort) || 3847,
         pairing_code: pairingCode.trim().toUpperCase(),
+        lan_certificate: lanCertificate.trim(),
         terminal_name: clientTerminalName.trim() || "Kasir 2",
       });
       await refreshTerminalStatus();
+      onClientSaved?.();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
@@ -141,7 +155,7 @@ export const SetupWizardPage: React.FC = () => {
           </div>
         </div>
         <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300 shadow-2xs">
-          STATUS: BELUM DIKONFIGURASI
+          {clientConfig ? "PAIRING ULANG" : "BELUM DIKONFIGURASI"}
         </span>
       </header>
 
@@ -347,9 +361,7 @@ export const SetupWizardPage: React.FC = () => {
                       Muat data contoh minimarket (Direkomendasikan untuk uji coba)
                     </span>
                     <span className="text-zinc-600 mt-0.5 block leading-relaxed">
-                      Menambahkan 15 produk populer (termasuk contoh diskon,
-                      stok menipis, & stok 0) serta akun Kasir sampel (
-                      <code>kasir1</code> / <code>kasir123</code>).
+                      Menambahkan produk dan stok contoh untuk simulasi kasir.
                     </span>
                   </div>
                 </label>
@@ -451,18 +463,19 @@ export const SetupWizardPage: React.FC = () => {
                     Hubungkan Client Terminal ke Server LAN
                   </h2>
                   <p className="text-xs text-zinc-500">
-                    Masukkan alamat IP dan Pairing Code yang tertera pada menu
-                    Pengaturan di Server Terminal.
+                    Ambil alamat IP, Pairing Code, dan sertifikat LAN dari Pengaturan di Server Terminal.
                   </p>
                 </div>
               </div>
+              {(!clientConfig || onCancel) && (
               <button
                 type="button"
-                onClick={() => setSelectedMode(null)}
+                onClick={onCancel ?? (() => setSelectedMode(null))}
                 className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-900 px-3.5 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 active:scale-[0.98] border border-zinc-300 cursor-pointer transition-all"
               >
-                <ArrowLeft className="w-4 h-4" /> Ganti Mode
+                <ArrowLeft className="w-4 h-4" /> {clientConfig ? "Batal" : "Ganti Mode"}
               </button>
+              )}
             </div>
 
             <div className="space-y-4">
@@ -532,6 +545,22 @@ export const SetupWizardPage: React.FC = () => {
                   />
                 </div>
               </div>
+
+              <label className="block text-xs font-bold text-zinc-700">
+                Sertifikat LAN Server Terminal *
+                <textarea
+                  required
+                  rows={3}
+                  spellCheck={false}
+                  value={lanCertificate}
+                  onChange={(event) => {
+                    setLanCertificate(event.target.value);
+                    setConnResult(null);
+                  }}
+                  placeholder="Tempel sertifikat dari Server Terminal"
+                  className="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-2 font-mono text-sm font-normal focus:ring-2 focus:ring-emerald-600"
+                />
+              </label>
 
               {connResult && (
                 <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 flex items-center gap-3 text-xs shadow-2xs">

@@ -381,6 +381,7 @@ pub struct SaleItemInput {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CreateSaleRequest {
+    pub payment_id: uuid::Uuid,
     pub items: Vec<SaleItemInput>,
     pub cash_received: i64,
 }
@@ -436,6 +437,7 @@ pub struct HeldBillItemDetail {
     pub current_stock: i64,
     pub is_active: bool,
     pub stock_sufficient: bool,
+    pub price_tiers: Vec<ProductPriceTier>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -654,6 +656,7 @@ pub struct SetupClientRequest {
     pub server_ip: String,
     pub server_port: u16,
     pub pairing_code: String,
+    pub lan_certificate: String,
     pub terminal_name: String,
 }
 

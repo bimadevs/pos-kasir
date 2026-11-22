@@ -18,7 +18,7 @@ flowchart TB
     subgraph ServerPC["Server Terminal (PC Utama Toko — Windows)"]
         ServerUI["React 19 UI (Kasir & Admin)"]
         ServerIPC["Tauri IPC Commands"]
-        AxumHTTP["Axum LAN HTTP Server (0.0.0.0:3847)"]
+        AxumHTTP["Axum LAN HTTPS Server (0.0.0.0:3847)"]
         CoreEngine["Domain & SQLite Engine (Rust)"]
         SQLiteDB[("pos_kasir.db (SQLite WAL)")]
         ServerSpooler["Win32 Print Spooler (ESC/POS Lokal)"]
@@ -33,7 +33,7 @@ flowchart TB
     subgraph ClientPC["Client Terminal 1..5 (PC Meja Kasir — Windows)"]
         ClientUI["React 19 UI (Kasir / Admin)"]
         ClientIPC["Tauri IPC Commands"]
-        ReqwestClient["LAN HTTP Client (reqwest)"]
+        ReqwestClient["LAN HTTPS Client (reqwest)"]
         ClientSpooler["Win32 Print Spooler (ESC/POS Lokal)"]
 
         ClientUI -->|"invoke()"| ClientIPC
@@ -41,7 +41,7 @@ flowchart TB
         ClientIPC -->|"Raw Bytes Lokal"| ClientSpooler
     end
 
-    ReqwestClient <-->|"HTTP JSON via LAN + X-Pairing-Code"| AxumHTTP
+    ReqwestClient <-->|"HTTPS JSON via LAN + X-Pairing-Code"| AxumHTTP
 ```
 
 ### Prinsip Pemisahan Tanggung Jawab (Data vs Perangkat Keras)
@@ -63,9 +63,9 @@ Agar kode frontend React dan backend Rust tidak terduplikasi antara mode **Serve
    - Seluruh aturan bisnis (validasi stok $\ge 0$, perhitungan **Product Discount**, transaksi atomik **Sale**, *snapshot* **Line Item**, dan **Void**) ditulis **satu kali saja** di dalam `CoreService` (yang mengakses SQLite).
    - Saat aplikasi berjalan sebagai **Server Terminal**:
      - Panggilan `invoke()` dari layar **Server Terminal** langsung memanggil metode `CoreService`.
-     - Server HTTP `Axum` yang mendengarkan port LAN (`0.0.0.0:3847`) juga memanggil metode `CoreService` yang persis sama.
+     - Server HTTPS `Axum` yang mendengarkan port LAN (`0.0.0.0:3847`) juga memanggil metode `CoreService` yang persis sama.
    - Saat aplikasi berjalan sebagai **Client Terminal**:
-     - Panggilan `invoke()` dari layar **Client Terminal** diteruskan oleh `RemoteClientAdapter` (`reqwest`) ke endpoint HTTP `Axum` di **Server Terminal**, lalu mengembalikan respons tipe Rust yang identik ke frontend React.
+     - Panggilan `invoke()` dari layar **Client Terminal** diteruskan oleh `RemoteClientAdapter` (`reqwest`) ke endpoint HTTPS `Axum` di **Server Terminal**, lalu mengembalikan respons tipe Rust yang identik ke frontend React.
 
 ```mermaid
 classDiagram
@@ -100,7 +100,7 @@ classDiagram
     TauriCommands --> BackendDispatcher : Domain Ops
     TauriCommands --> LocalPrinterService : Hardware Ops (Always Local)
     BackendDispatcher --> CoreService : Mode == SERVER
-    BackendDispatcher --> AxumLanServer : Mode == CLIENT (over HTTP)
+    BackendDispatcher --> AxumLanServer : Mode == CLIENT (over HTTPS)
     AxumLanServer --> CoreService : Calls same methods
 ```
 
@@ -113,8 +113,8 @@ classDiagram
 | :--- | :--- | :--- |
 | **Framework Desktop** | `tauri = { version = "2", features = ["tray-icon"] }` | Core runtime, IPC, dan fitur *Windows System Tray* untuk menjaga **Server Terminal** tetap hidup. |
 | **Database Lokal** | `rusqlite = { version = "0.32", features = ["bundled"] }` + `r2d2` / `r2d2_sqlite` | Mengemas engine SQLite terbaru langsung di dalam `.exe` tanpa ketergantungan `.dll` eksternal di Windows. Mendukung penuh `BEGIN IMMEDIATE` untuk transaksi stok atomik. |
-| **Async & LAN HTTP Server** | `tokio = { version = "1", features = ["full"] }`, `axum = "0.8"`, `tower-http = "0.6"` | Menjalankan server HTTP lokal di **Server Terminal** untuk melayani 3–5 **Client Terminal** dengan konkurensi tinggi dan jejak memori minimal. |
-| **LAN HTTP Client** | `reqwest = { version = "0.12", features = ["json", "rustls-tls"] }` | Digunakan oleh **Client Terminal** untuk memanggil API **Server Terminal** melalui LAN dengan *connection pooling* dan *timeout* terukur. |
+| **Async & LAN HTTPS Server** | `tokio = { version = "1", features = ["full"] }`, `axum = "0.8"`, `axum-server = "0.8"` | Menjalankan server HTTPS lokal di **Server Terminal** untuk melayani 3–5 **Client Terminal** dengan konkurensi tinggi dan jejak memori minimal. |
+| **LAN HTTPS Client** | `reqwest = { version = "0.12", features = ["json", "rustls-tls"] }` | Digunakan oleh **Client Terminal** untuk memanggil API **Server Terminal** melalui LAN dengan *connection pooling* dan *timeout* terukur. |
 | **Keamanan & Hash** | `argon2 = "0.5"`, `rand = "0.8"` | Hashing `Password` dan `PIN Admin`, pembuatan token sesi, serta pembuatan **Pairing Code**. |
 | **CSV Import/Export** | `csv = "1.3"` | Parsing dan pembuatan file CSV katalog **Product** serta ekspor laporan penjualan. |
 | **Waktu & ID** | `chrono = { version = "0.4", features = ["serde"] }`, `uuid = { version = "1", features = ["v4", "serde"] }` | Penanganan zona waktu lokal toko untuk nomor struk harian dan batas waktu **Void** di hari yang sama. |
@@ -165,8 +165,8 @@ pos-kasir/
 │       │   ├── auth_service.rs          # Verifikasi Argon2 password, PIN Admin, & session token
 │       │   └── csv_service.rs           # Import & export CSV produk/laporan
 │       ├── lan/
-│       │   ├── server.rs                # Axum HTTP Server (hanya jalan di Server Terminal)
-│       │   ├── client.rs                # Reqwest HTTP Client (hanya jalan di Client Terminal)
+│       │   ├── server.rs                # Axum HTTPS Server (hanya jalan di Server Terminal)
+│       │   ├── client.rs                # Reqwest HTTPS Client (hanya jalan di Client Terminal)
 │       │   └── middleware.rs            # Validasi header X-Pairing-Code & X-Session-Token
 │       ├── hardware/
 │       │   ├── escpos.rs                # Generator byte Raw ESC/POS (58mm / 80mm & Cash Drawer kick)

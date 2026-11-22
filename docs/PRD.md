@@ -183,7 +183,7 @@ Untuk menjaga fokus implementasi tetap tajam dan bebas dari fitur yang tidak dim
 | Blokir keras jika `Stok = 0` atau kuantitas melebihi stok | Penjualan dengan stok minus (*backorder* / *negative inventory*) |
 | **Void** penuh untuk transaksi di hari yang sama (dengan PIN **Admin**) | Retur sebagian item (*partial refund*) atau retur lintas hari/minggu |
 | Rekap penjualan langsung per tanggal & per **Cashier** | Sistem buka/tutup *Shift* laci kasir wajib (*mandatory opening/closing cash float*) |
-| Jaringan lokal (LAN) 1 Server + 3–5 Client via HTTP | Sinkronisasi *cloud* multi-cabang atau database *offline-first* di tiap Client |
+| Jaringan lokal (LAN) 1 Server + 3–5 Client via HTTPS | Sinkronisasi *cloud* multi-cabang atau database *offline-first* di tiap Client |
 
 ---
 
