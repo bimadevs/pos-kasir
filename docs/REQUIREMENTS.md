@@ -111,12 +111,14 @@ Untuk satu transaksi **Sale**:
 | `FR-HOLD-01` | Simpan **Held Bill** ke Server | **Cashier** dapat menahan keranjang belanja yang memiliki minimal 1 item (`F4`) dengan label catatan opsional. Data disimpan di **Server Terminal** tanpa mengurangi `products.stock`, lalu keranjang lokal dikosongkan untuk melayani pembeli berikutnya. |
 | `FR-HOLD-02` | Panggil Kembali (**Recall**) Lintas Terminal | **Cashier** di terminal mana pun dapat membuka daftar **Held Bill** aktif (`F5`), melihat rinciannya, dan memanggilnya ke keranjang kasir. Saat dipanggil, sistem mengambil harga/diskon/stok terbaru dari **Server Terminal** dan memberi peringatan jika ada item yang stoknya kini tidak mencukupi. Server Terminal mencatat hasil Recall dan mengeluarkan pesanan dari antrean secara atomik. Jika respons terputus, kasir pada terminal yang sama dapat mengambil kembali hasil Recall. |
 
+**Konfirmasi total:** Server Terminal mencocokkan `expected_total` dengan total harga dan diskon saat checkout. Jika berbeda, saldo kas, stok, dan Sale belum berubah. POS menampilkan total baru dan meminta konfirmasi ulang. Kirim ulang pembayaran yang sudah tercatat tetap mengembalikan struk semula.
+
 ### 2.7. Riwayat Hari Ini, `Reprint`, & `Void` (`FR-VOID`)
 
 | ID | Kebutuhan | Kriteria Penerimaan (Acceptance Criteria) |
 | :--- | :--- | :--- |
 | `FR-VOID-01` | Riwayat Transaksi Hari Ini & **Reprint** | **Cashier** dapat melihat daftar transaksi **Sale** pada hari berjalan, melihat detail **Line Item**, dan mencetak ulang struk (**Reprint**). Cetakan ulang wajib menyertakan baris penanda `"*** CETAKAN ULANG ***"` pada struk dan **tidak** membuka **Cash Drawer**. |
-| `FR-VOID-02` | Pembatalan Transaksi (**Void**) Hari Ini | Transaksi berstatus `COMPLETED` pada tanggal hari ini dapat di-**Void**. Jika dilakukan oleh **Cashier**, sistem meminta input **PIN Admin** dan alasan pembatalan (wajib diisi). Jika PIN valid, **Server Terminal** secara atomik mengubah status menjadi `VOIDED`, mencatat siapa **Admin** yang mengotorisasi beserta waktu & alasannya, dan mengembalikan kuantitas tiap **Line Item** ke `products.stock`. Transaksi dari tanggal kemarin atau sebelumnya tidak dapat di-**Void**. |
+| `FR-VOID-02` | Pembatalan Transaksi (**Void**) Hari Ini | Transaksi berstatus `COMPLETED` pada tanggal hari ini dapat di-**Void**. Jika dilakukan oleh **Cashier**, sistem meminta input **PIN Admin** dan alasan pembatalan (wajib diisi). Jika PIN valid, **Server Terminal** secara atomik mengubah status menjadi `VOIDED`, mencatat siapa **Admin** yang mengotorisasi beserta waktu & alasannya, dan mengembalikan kuantitas tiap **Line Item** ke `products.stock`. Selama shift asal aktif, Void dilakukan di terminal asal. Setelah shift asal ditutup, pengembalian tunai dicatat pada shift aktif terminal yang memproses Void dengan referensi ke struk asal. Z-Report asal tidak berubah. Laporan keuangan menghitung pengembalian satu kali melalui total Void. Transaksi dari tanggal kemarin atau sebelumnya tidak dapat di-**Void**. |
 
 ### 2.8. Laporan Penjualan & Laba Kotor (`FR-REP`)
 
@@ -136,7 +138,7 @@ Untuk satu transaksi **Sale**:
 | :--- | :--- | :--- |
 | `FR-HW-01` | Cetak Struk Raw ESC/POS & **Cash Drawer** | Setiap terminal dapat memilih printer dari daftar printer Windows yang terinstal, memilih lebar kertas (`58mm` / `80mm`), mengaktifkan/menonaktifkan buka laci uang otomatis saat **Sale** selesai, dan menjalankan **Test Print** serta **Test Buka Laci**. |
 | `FR-HW-02` | Mode Pratinjau Struk di Layar | Jika printer belum dipilih atau opsi *Tampilkan Pratinjau Struk di Layar* diaktifkan, sistem menampilkan visualisasi struk thermal di layar setelah transaksi selesai. |
-| `FR-SYS-01` | Backup & Restore Database SQLite | Pada **Server Terminal**, **Admin** dapat mencadangkan (*backup*) database SQLite menggunakan mekanisme `VACUUM INTO` / Online Backup API ke lokasi file pilihan pengguna (agar aman walau server sedang aktif), serta melakukan *restore* dari file backup valid. |
+| `FR-SYS-01` | Backup & Restore Database SQLite | Pada **Server Terminal**, **Admin** dapat mencadangkan (*backup*) database SQLite menggunakan mekanisme `VACUUM INTO` / Online Backup API ke lokasi file pilihan pengguna (agar aman walau server sedang aktif), serta melakukan *restore* dari file backup valid. Sebelum memulihkan, Admin meninjau tanggal file dan struk terakhir pada cadangan serta database aktif. Restore berjalan eksklusif setelah seluruh shift aktif ditutup, menghentikan operasi aplikasi sementara, dan mencabut sesi lama. |
 
 ### 2.10. Manajemen Shift Kasir & Rekap Kas Laci (`FR-SHIFT`)
 

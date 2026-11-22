@@ -6,6 +6,8 @@ import { formatRupiah } from "../../utils/posCalculator";
 interface PaymentModalProps {
   isOpen: boolean;
   totalAmount: number;
+  previousTotal?: number;
+  receivedBeforeReview?: number;
   submitting: boolean;
   completedReceipt: ReceiptData | null;
   printWarning: string | null;
@@ -21,6 +23,8 @@ const QUICK_DENOMINATIONS = [10000, 20000, 50000, 100000, 150000, 200000];
 export const PaymentModal: React.FC<PaymentModalProps> = ({
   isOpen,
   totalAmount,
+  previousTotal,
+  receivedBeforeReview,
   submitting,
   completedReceipt,
   printWarning,
@@ -35,13 +39,14 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
   useEffect(() => {
     if (isOpen && !completedReceipt) {
-      setCashInput(String(totalAmount));
-      setTimeout(() => {
+      setCashInput(String(receivedBeforeReview ?? totalAmount));
+      const timer = window.setTimeout(() => {
         inputRef.current?.focus();
         inputRef.current?.select();
       }, 20);
+      return () => window.clearTimeout(timer);
     }
-  }, [isOpen, totalAmount, completedReceipt]);
+  }, [isOpen, totalAmount, receivedBeforeReview, completedReceipt]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -56,7 +61,9 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
       if (e.key === "F9") {
         e.preventDefault();
-        onConfirmCashPayment(totalAmount);
+        if (submitting) return;
+        if (previousTotal === undefined) onConfirmCashPayment(totalAmount);
+        else setCashInput(String(totalAmount));
       } else if (e.key === "Escape" && !submitting) {
         e.preventDefault();
         onClose();
@@ -68,6 +75,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     isOpen,
     completedReceipt,
     totalAmount,
+    previousTotal,
     submitting,
     onConfirmCashPayment,
     onClose,
@@ -80,7 +88,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
   const parsedCash = parseInt(cashInput.replace(/[^0-9]/g, ""), 10) || 0;
   const changeAmount = parsedCash - totalAmount;
-  const isSufficient = parsedCash >= totalAmount && totalAmount > 0;
+  const isSufficient = parsedCash >= totalAmount && totalAmount >= 0;
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,7 +165,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/40 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-2xl shadow-2xl border border-zinc-200 w-full max-w-lg overflow-hidden">
+      <div role="dialog" aria-modal="true" aria-label="Pembayaran tunai" className="max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-zinc-200 bg-white shadow-2xl">
         {/* Header */}
         <div className="bg-emerald-700 text-white px-6 py-4 flex items-center justify-between border-b border-emerald-800/80 shadow-xs">
           <div className="flex items-center gap-2.5">
@@ -175,6 +183,11 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         </div>
 
         <form onSubmit={handleFormSubmit} className="p-6 space-y-5">
+            {previousTotal !== undefined && (
+              <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                Total sebelumnya {formatRupiah(previousTotal)}. Konfirmasi total baru {formatRupiah(totalAmount)} sebelum membayar.
+              </p>
+            )}
           {errorMessage && (
             <div className="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-xl text-xs font-semibold">
               {errorMessage}

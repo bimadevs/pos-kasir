@@ -449,7 +449,7 @@ Ketika berjalan dalam mode `CLIENT`, Tauri Command meneruskan operasi domain ke 
 | **Produk Impor/Ekspor** | `import_products_csv` | `POST /api/v1/products/csv` | **Admin** | Upsert massal produk dari file CSV dalam satu transaksi database. |
 | **Inventaris** | `create_stock_adjustment` | `POST /api/v1/stock-adjustments` | **Admin** | Mencatat barang masuk/rusak/koreksi dan memperbarui `products.stock` secara atomik. |
 | **Inventaris** | `list_stock_adjustments` | `GET /api/v1/stock-adjustments` | **Admin** | Riwayat mutasi penyesuaian stok. |
-| **Kasir (Sale)** | `create_sale` | `POST /api/v1/sales` | Cashier, Admin | Menyelesaikan pembayaran tunai secara atomik, memotong stok, dan mengembalikan objek `ReceiptData` lengkap untuk dicetak. |
+| **Kasir (Sale)** | `create_sale` | `POST /api/v2/sales` | Cashier, Admin | Menyelesaikan pembayaran tunai secara atomik, memotong stok, dan mengembalikan objek `ReceiptData` lengkap untuk dicetak. |
 | **Kasir (Sale)** | `list_today_sales` | `GET /api/v1/sales/today` | Cashier, Admin | Daftar transaksi hari ini beserta rincian **Line Item**. |
 | **Kasir (Void)** | `void_sale` | `POST /api/v1/sales/:id/void` | Cashier (+ PIN Admin), Admin | Membatalkan transaksi hari ini dengan verifikasi `admin_pin` & `void_reason`, lalu mengembalikan stok. |
 | **Held Bill** | `create_held_bill` | `POST /api/v1/held-bills` | Cashier, Admin | Menyimpan keranjang sementara di server tanpa memotong stok. |
@@ -461,7 +461,7 @@ Ketika berjalan dalam mode `CLIENT`, Tauri Command meneruskan operasi domain ke 
 | **Perangkat Lokal** | `list_local_printers` | *(Selalu Lokal)* | Cashier, Admin | Membaca daftar printer terinstal di Windows PC tersebut. |
 | **Perangkat Lokal** | `print_receipt` | *(Selalu Lokal)* | Cashier, Admin | Mengirim byte ESC/POS **Receipt** (dan opsional sinyal buka **Cash Drawer**) ke printer lokal. |
 | **Perangkat Lokal** | `test_printer_and_drawer` | *(Selalu Lokal)* | Cashier, Admin | Mencetak struk uji coba dan/atau memantik **Cash Drawer** lokal. |
-| **Backup Server** | `backup_database` / `restore_database` | *(Hanya di Server Terminal)* | **Admin** | Mencadangkan dengan `VACUUM INTO` melalui file sementara. Restore memakai SQLite Online Backup API setelah migrasi, pemeriksaan integritas, dan validasi relasi pada salinan cadangan. Sebelum mengganti database aktif, sistem menyimpan salinan pengaman sebagai `muditamart-before-restore.db` di folder data Server Terminal. Sesi pengguna dicabut saat restore. |
+| **Backup Server** | `backup_database` / `preview_backup` / `restore_database` | *(Hanya di Server Terminal)* | **Admin** | Mencadangkan dengan `VACUUM INTO` melalui file sementara. Restore memakai SQLite Online Backup API setelah migrasi, pemeriksaan integritas, dan validasi relasi pada salinan cadangan. Sebelum mengganti database aktif, sistem menyimpan salinan pengaman sebagai `muditamart-before-restore.db` di folder data Server Terminal. Sesi pengguna dicabut saat restore. Server memerlukan pratinjau yang masih cocok dan menghentikan operasi IPC serta HTTPS selama pemulihan eksklusif. Restore mengganti penanda generasi checkout yang dibagikan melalui status terminal. Pembayaran terdahulu yang masih ditemukan mengembalikan struk semula. Pembayaran dari generasi sebelum restore yang tidak ditemukan memerlukan rekonsiliasi. |
 | **Shift Kasir** | `open_shift` | `POST /api/v1/shifts/open` | Cashier, Admin | Membuka shift kasir baru dengan modal awal (`starting_cash`) dan nama terminal; mencegah pembukaan ganda pada terminal yang sama. |
 | **Shift Kasir** | `get_active_shift` | `GET /api/v1/shifts/active` | Cashier, Admin | Mengambil shift pada terminal pemanggil. Cashier melihat shift miliknya sendiri, sementara Admin dapat melihat shift aktif pada terminal itu. |
 | **Shift Kasir** | `record_cash_movement` | `POST /api/v1/shifts/cash-movement` | Cashier, Admin | Mencatat mutasi kas masuk/keluar (`CASH_IN` / `CASH_OUT`) selama shift berlangsung. |
@@ -497,7 +497,7 @@ Untuk menjamin stok tidak pernah minus meskipun 5 kasir menekan tombol Bayar di 
    d. Hitung unit_discount_amount dan line_subtotal sesuai BR-01 & BR-02.
    e. UPDATE products SET stock = stock - quantity, updated_at = NOW() WHERE id = ?
 3. Hitung subtotal, discount_total, dan total_amount keseluruhan.
-4. Validasi cash_received >= total_amount. Jika kurang -> ROLLBACK & return Error("Nominal tunai kurang").
+4. Cocokkan expected_total dengan total_amount. Jika berbeda, kembalikan PriceChanged dengan total terbaru dan rollback. Request lama tanpa expected_total hanya dapat memeriksa ulang pembayaran yang sudah tercatat. Validasi cash_received >= total_amount. Jika kurang -> ROLLBACK & return Error("Nominal tunai kurang").
 5. Buat receipt_number berurutan untuk tanggal hari ini:
    Format: `INV-YYYYMMDD-NNNN` (contoh: `INV-20261018-0001`).
 6. INSERT INTO sales (...) VALUES (...).
@@ -520,7 +520,8 @@ Untuk menjamin stok tidak pernah minus meskipun 5 kasir menekan tombol Bayar di 
    UPDATE products SET stock = stock + quantity, updated_at = NOW() WHERE id = product_id
 7. UPDATE sales SET status = 'VOIDED', voided_by_user_id = admin.id, voided_by_name_snapshot = admin.full_name,
    void_reason = ?, voided_at = NOW() WHERE id = ?
-8. COMMIT transaksi.
+8. Jika shift asal sudah tutup dan total lebih dari nol, catat CASH_OUT sebesar total pada shift aktif terminal pengembalian. Kaitkan mutasi dengan Sale menggunakan cash_movement_voids. Laporan keuangan mengecualikan mutasi ini dari kas keluar operasional. Pada filter terminal atau kasir, kas penjualan dikreditkan kepada laci asal dan pengembalian didebitkan dari laci yang membayar.
+9. COMMIT transaksi.
 ```
 
 ---

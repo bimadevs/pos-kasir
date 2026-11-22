@@ -90,7 +90,24 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
   });
 
   // Cart & selection state
-  const [cart, setCart] = useState<CartItem[]>(pendingPayment?.cart ?? []);
+  const [cart, renderCart] = useState<CartItem[]>(pendingPayment?.cart ?? []);
+  const currentCart = useRef(cart);
+  const setCart = useCallback((update: CartItem[] | ((previous: CartItem[]) => CartItem[])) => {
+    const next = typeof update === "function" ? update(currentCart.current) : update;
+    currentCart.current = next;
+    renderCart(next);
+  }, []);
+  const scansInProgress = useRef(0);
+  const retryPaymentButton = useRef<HTMLButtonElement>(null);
+  const [scanning, setScanning] = useState(false);
+  const [revisedPayment, setRevisedPayment] = useState<{
+    cart: CartItem[];
+    total: number;
+    previousTotal: number;
+    cashReceived: number;
+  } | null>(null);
+  const priceReview = revisedPayment?.cart === cart ? revisedPayment : null;
+
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [highlightedProductId, setHighlightedProductId] = useState<string | null>(
@@ -117,6 +134,7 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
     null
   );
   const [printWarning, setPrintWarning] = useState<string | null>(null);
+  const [paymentNeedsReconciliation, setPaymentNeedsReconciliation] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [lastCompletedSaleId, setLastCompletedSaleId] = useState<string | null>(
     null
@@ -125,6 +143,10 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
     null
   );
   const isSubmittingCheckoutRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (pendingPayment && !submittingSale) retryPaymentButton.current?.focus();
+  }, [pendingPayment, submittingSale]);
 
   const [heldModalMode, setHeldModalMode] = useState<"HOLD" | "RECALL" | null>(
     null
@@ -148,6 +170,7 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
   const [loadingTodaySales, setLoadingTodaySales] = useState<boolean>(false);
 
   const totals = calculateCartTotals(cart);
+  const confirmedTotal = priceReview?.total ?? totals.totalAmount;
 
   const showBanner = useCallback(
     (type: "error" | "warning" | "success", message: string) => {
@@ -191,7 +214,7 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
   const handleAddProductObject = useCallback(
     (product: Product) => {
       if (isSubmittingCheckoutRef.current || recallingHeldBill.current) return;
-      const result = addProductToCart(cart, product, 1);
+      const result = addProductToCart(currentCart.current, product, 1);
       if (result.error) {
         playErrorBeep();
         showBanner("error", result.error);
@@ -208,19 +231,24 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
       setSearchResults([]);
       setSearchDropdownOpen(false);
     },
-    [cart, flashProductHighlight, showBanner]
+    [setCart, flashProductHighlight, showBanner]
   );
 
   // Handle Barcode / Exact SKU scan from USB HID Scanner or Enter in search box
   const handleScanCode = useCallback(
-    async (rawCode: string) => {
+    async (rawCode: string, fallback?: Product) => {
       const code = rawCode.trim();
-      if (!code) return;
-
+      if (!code || isSubmittingCheckoutRef.current) return;
+      scansInProgress.current += 1;
+      setScanning(true);
       try {
         const product = await ipc.findProductByCode(code);
         handleAddProductObject(product);
       } catch (err) {
+        if (fallback && err instanceof IpcError && err.code === "NotFound") {
+          handleAddProductObject(fallback);
+          return;
+        }
         playErrorBeep();
         showBanner(
           "error",
@@ -228,6 +256,9 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
             ? err.message
             : `Kode barcode / SKU "${code}" tidak ditemukan.`
         );
+      } finally {
+        scansInProgress.current -= 1;
+        if (scansInProgress.current === 0) setScanning(false);
       }
     },
     [handleAddProductObject, showBanner]
@@ -322,7 +353,11 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
   const executeCheckout = useCallback(
     async (cashReceived: number) => {
       if (isSubmittingCheckoutRef.current || (!pendingPayment && cart.length === 0)) return;
-      if (!pendingPayment && cashReceived < totals.totalAmount) {
+      if (scansInProgress.current > 0 || currentCart.current !== cart) {
+        showBanner("warning", "Tunggu semua hasil scan muncul sebelum membayar.");
+        return;
+      }
+      if (!pendingPayment && cashReceived < confirmedTotal) {
         playErrorBeep();
         showBanner("error", "Nominal uang diterima kurang dari total tagihan.");
         return;
@@ -337,6 +372,8 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
         const payment = pendingPayment ?? {
           request: {
             payment_id: crypto.randomUUID(),
+            expected_total: confirmedTotal,
+            restore_generation: terminalStatus?.restore_generation,
             items: cart.map((item) => ({ product_id: item.product.id, quantity: item.quantity })),
             cash_received: cashReceived,
           },
@@ -347,9 +384,14 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
           setPendingPayment(payment);
         }
         attempted = true;
-        const receipt = await ipc.createSale(payment.request);
+        const receipt = await ipc.createSale({
+          ...payment.request,
+          expected_total: payment.request.expected_total ?? calculateCartTotals(payment.cart).totalAmount,
+        });
         localStorage.removeItem(paymentStorageKey);
         setPendingPayment(null);
+        setPaymentNeedsReconciliation(false);
+        setRevisedPayment(null);
 
         setLastCompletedSaleId(receipt.sale.id);
         setCompletedReceipt(receipt);
@@ -369,20 +411,36 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
         playScanSuccessBeep();
         // Trigger local thermal print + cash drawer pulse (if enabled)
         let outcome: PrintOutcome | null = null;
+        let printError: string | null = null;
         try {
           outcome = await ipc.printReceipt(receipt);
           setLastPrintOutcome(outcome);
         } catch (printErr) {
-          setPrintWarning(
-            printErr instanceof Error ? printErr.message : String(printErr)
-          );
+          printError = printErr instanceof Error ? printErr.message : String(printErr);
+          setPrintWarning(printError);
         }
 
         // Tampilkan TEPAT SATU pop-up struk (ReceiptPreviewModal)
         // Kasir langsung melihat rincian struk lengkap, nomor invoice, kembalian,
         // dan tombol Selesai / Transaksi Baru (Enter).
-        openReceiptPreview(receipt, outcome);
+        openReceiptPreview(receipt, outcome, printError);
       } catch (err) {
+        if (err instanceof IpcError && err.code === "PriceChanged" && err.updatedTotal !== undefined) {
+          localStorage.removeItem(paymentStorageKey);
+          setPendingPayment(null);
+          setRevisedPayment({
+            cart,
+            total: err.updatedTotal,
+            previousTotal: pendingPayment?.request.expected_total ?? confirmedTotal,
+            cashReceived,
+          });
+          setPaymentError(null);
+          setPaymentModalOpen(true);
+          return;
+        }
+        if (err instanceof IpcError && err.code === "PaymentBeforeRestore") {
+          setPaymentNeedsReconciliation(true);
+        }
         const rejected = err instanceof IpcError
           && (err.code === "Validation" || err.code === "NotFound"
             || (err.code === "Conflict" && !err.message.startsWith("ID pembayaran")));
@@ -401,7 +459,7 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
         isSubmittingCheckoutRef.current = false;
       }
     },
-    [cart, pendingPayment, paymentStorageKey, totals.totalAmount, openReceiptPreview, showBanner]
+    [cart, pendingPayment, paymentStorageKey, confirmedTotal, openReceiptPreview, setCart, showBanner, terminalStatus?.restore_generation]
   );
 
   const handleStartNewTransaction = useCallback(() => {
@@ -453,7 +511,11 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
 
   // Open Held Bills modal (F4 or F5)
   const handleOpenHoldModal = useCallback(() => {
-    if (cart.length === 0) {
+    if (scansInProgress.current > 0) {
+      showBanner("warning", "Tunggu semua hasil scan muncul sebelum menahan keranjang.");
+      return;
+    }
+    if (currentCart.current.length === 0) {
       showBanner(
         "warning",
         "Keranjang masih kosong. Tambahkan produk sebelum menahan transaksi (Hold)."
@@ -461,10 +523,10 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
       return;
     }
     setHeldModalMode("HOLD");
-  }, [cart.length, showBanner]);
+  }, [showBanner]);
 
   const handleOpenRecallModal = useCallback(async () => {
-    if (cart.length > 0) {
+    if (scansInProgress.current > 0 || currentCart.current.length > 0) {
       showBanner("warning", "Selesaikan atau tahan keranjang aktif sebelum memanggil transaksi lain.");
       return;
     }
@@ -484,7 +546,7 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
     } finally {
       setLoadingHeldBills(false);
     }
-  }, [cart.length, showBanner]);
+  }, [showBanner]);
 
   // Open Today's Sales & Void drawer (F6)
   const handleOpenTodaySales = useCallback(async () => {
@@ -534,6 +596,10 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
       }
     },
     onOpenPaymentModal: () => {
+      if (scansInProgress.current > 0) {
+        showBanner("warning", "Tunggu semua hasil scan muncul sebelum membayar.");
+        return;
+      }
       if (cart.length === 0) {
         showBanner("warning", "Keranjang belanja masih kosong.");
         return;
@@ -546,6 +612,10 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
     onQuickExactCash: () => {
       if (cart.length === 0) {
         showBanner("warning", "Keranjang belanja masih kosong.");
+        return;
+      }
+      if (priceReview) {
+        setPaymentModalOpen(true);
         return;
       }
       void executeCheckout(totals.totalAmount);
@@ -610,25 +680,7 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
       const query = searchQuery.trim();
       if (!query) return;
 
-      // First try exact barcode or SKU lookup
-      try {
-        const exactProduct = await ipc.findProductByCode(query);
-        handleAddProductObject(exactProduct);
-        return;
-      } catch {
-        // Fallback to dropdown selection
-      }
-
-      if (searchResults.length > 0) {
-        const chosen = searchResults[dropdownIndex] || searchResults[0];
-        handleAddProductObject(chosen);
-      } else {
-        playErrorBeep();
-        showBanner(
-          "error",
-          `Produk dengan kata kunci / kode "${query}" tidak ditemukan.`
-        );
-      }
+      await handleScanCode(query, searchResults[dropdownIndex] ?? searchResults[0]);
     }
   };
 
@@ -639,18 +691,45 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
         <p className="mt-2 text-sm text-zinc-700" role="status">
           {submittingSale
             ? "Memeriksa pembayaran di Server Terminal…"
-            : "Status pembayaran belum diketahui. Periksa kembali pembayaran ini sebelum melayani transaksi berikutnya."}
+            : paymentNeedsReconciliation
+              ? "Database telah dipulihkan. Cocokkan pembayaran ini dengan riwayat sebelum pemulihan dan uang fisik."
+              : "Status pembayaran belum diketahui. Periksa kembali pembayaran ini sebelum melayani transaksi berikutnya."}
         </p>
+        <p className="mt-2 text-sm">ID pembayaran <span className="select-all font-mono">{pendingPayment.request.payment_id}</span></p>
         <p className="mt-2 text-sm">Tunai diterima: {formatRupiah(pendingPayment.request.cash_received)}</p>
         {paymentError && <p role="alert" className="mt-2 text-sm text-red-800">{paymentError}</p>}
         <button
           type="button"
           disabled={submittingSale}
+          ref={retryPaymentButton}
           onClick={() => void executeCheckout(pendingPayment.request.cash_received)}
           className="mt-4 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-emerald-500"
         >
           Periksa ulang pembayaran
         </button>
+        {paymentNeedsReconciliation && (
+          <button
+            type="button"
+            disabled={submittingSale}
+            onClick={() => {
+              if (!window.confirm("Sudah mencocokkan pembayaran ini bersama Admin? ID pembayaran akan disimpan sebagai arsip lokal.")) return;
+              try {
+                localStorage.setItem(`muditamart:reconciled-payment:${pendingPayment.request.payment_id}`, JSON.stringify(pendingPayment));
+                localStorage.removeItem(paymentStorageKey);
+                setPendingPayment(null);
+                setPaymentNeedsReconciliation(false);
+                setPaymentError(null);
+                setPaymentModalOpen(false);
+                setCart([]);
+              } catch {
+                setPaymentError("Arsip pembayaran belum tersimpan. Hubungi Admin sebelum melanjutkan.");
+              }
+            }}
+            className="mt-2 block text-sm font-semibold text-zinc-800 underline"
+          >
+            Konfirmasi rekonsiliasi dan mulai transaksi baru
+          </button>
+        )}
       </section>
     );
   }
@@ -779,7 +858,7 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
             onSelectRow={(idx) => setSelectedIndex(idx)}
             onStartEditQty={(productId) => setEditingProductId(productId)}
             onCommitQty={(productId, newQty) => {
-              const result = updateCartItemQuantity(cart, productId, newQty);
+              const result = updateCartItemQuantity(currentCart.current, productId, newQty);
               if (result.error) {
                 playErrorBeep();
                 showBanner("warning", result.error);
@@ -796,9 +875,9 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
         </div>
 
         {/* RIGHT COLUMN (4 cols / ~33%): Clean Crisp Light Summary with Logo Green & Gold Accents */}
-        <div className="col-span-4 bg-white text-zinc-900 rounded-2xl p-5 flex flex-col justify-between shadow-xs border border-zinc-200/90">
+        <div className="col-span-4 flex min-h-0 min-w-0 flex-col justify-between rounded-2xl border border-zinc-200/90 bg-white p-3 text-zinc-900 shadow-xs xl:p-5">
           {/* Top Summary Section */}
-          <div className="space-y-4">
+          <div className="min-h-0 space-y-4 overflow-y-auto pb-2">
             <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
               <div>
                 <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
@@ -812,7 +891,9 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
               {cart.length > 0 && (
                 <button
                   type="button"
+                  disabled={scanning}
                   onClick={() => {
+                    if (scansInProgress.current > 0) return;
                     setCart([]);
                     setSelectedIndex(0);
                   }}
@@ -991,23 +1072,23 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
           </div>
 
           {/* Primary Checkout CTAs */}
-          <div className="space-y-2.5 pt-4 border-t border-zinc-200">
+          <div className="shrink-0 space-y-2.5 border-t border-zinc-200 pt-3">
             <button
               type="button"
-              disabled={cart.length === 0 || submittingSale}
-              onClick={() => void executeCheckout(totals.totalAmount)}
+              disabled={cart.length === 0 || submittingSale || scanning}
+              onClick={() => priceReview ? setPaymentModalOpen(true) : void executeCheckout(totals.totalAmount)}
               className="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:bg-amber-600 active:scale-[0.98] disabled:bg-zinc-100 disabled:text-zinc-400 disabled:border-zinc-200 text-amber-950 font-bold text-xs flex items-center justify-between transition-all cursor-pointer shadow-xs disabled:cursor-not-allowed disabled:active:scale-100"
             >
               <span className="flex items-center gap-2">
                 <Zap className="w-4 h-4 text-amber-900" />
-                Bayar Cepat Uang Pas ({formatRupiah(totals.totalAmount)})
+                {priceReview ? "Tinjau total baru" : `Bayar Cepat Uang Pas (${formatRupiah(totals.totalAmount)})`}
               </span>
               <kbd className="kbd-key bg-amber-200/90 border-amber-300 text-amber-950 font-bold">F9</kbd>
             </button>
 
             <button
               type="button"
-              disabled={cart.length === 0 || submittingSale}
+              disabled={cart.length === 0 || submittingSale || scanning}
               onClick={() => {
                 setCompletedReceipt(null);
                 setPrintWarning(null);
@@ -1070,7 +1151,9 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
       {/* Payment Modal (F8 / F9) */}
       <PaymentModal
         isOpen={paymentModalOpen}
-        totalAmount={totals.totalAmount}
+        totalAmount={confirmedTotal}
+        previousTotal={priceReview?.previousTotal}
+        receivedBeforeReview={priceReview?.cashReceived}
         submitting={submittingSale}
         completedReceipt={completedReceipt}
         printWarning={printWarning}

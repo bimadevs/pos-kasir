@@ -1,23 +1,24 @@
 use crate::config::{LocalConfig, PrinterConfig};
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::hardware::spooler::{
     kick_drawer_local, list_local_printer_details as enumerate_printer_details,
     list_local_printers as enumerate_printers, print_receipt_local, print_shift_report_local,
     print_thermal_text_local,
 };
 use crate::models::{
-    ApproveStockAdjustmentRequest, AuditLog, AuthSession, CashMovement, CashMovementRequest,
-    CashierShift, CloseShiftRequest, CommitOpnameSessionRequest, CreateHeldBillRequest,
-    CreateOpnameSessionRequest, CreateSaleRequest, CreateStockAdjustmentRequest, CsvImportResult,
-    DiscountType, FinancialReport, HealthCheckResponse, HeldBill, ImportProductsResult,
-    LocalPrinterInfo, LoginRequest, OpenShiftRequest, OpnameSessionDetail, PrintOutcome, Product,
-    ProductFilter, ProductImportRow, ProductPriceTier, ProfitReport, RecalledHeldBill,
-    ReceiptData, RecordOpnameScanRequest, RejectStockAdjustmentRequest, Sale, SaleLineItem,
-    SaleStatus, SaleWithItems, SalesReport, SalesReportFilter, SetPriceTiersRequest,
-    SetupClientRequest, SetupServerRequest, ShiftReportData, StockAdjustment,
-    StockAdjustmentRequest, StockAdjustmentResult, StockOpnameItem, StockOpnameSession, StockReport,
-    StoreSettings, TerminalStatus, UpdateOpnameItemQtyRequest,
-    UpdateStoreSettingsRequest, UpsertProductRequest, UpsertUserRequest, User, VoidSaleRequest,
+    ApproveStockAdjustmentRequest, AuditLog, AuthSession, BackupPreview, CashMovement,
+    CashMovementRequest, CashierShift, CloseShiftRequest, CommitOpnameSessionRequest,
+    CreateHeldBillRequest, CreateOpnameSessionRequest, CreateSaleRequest,
+    CreateStockAdjustmentRequest, CsvImportResult, DiscountType, FinancialReport,
+    HealthCheckResponse, HeldBill, ImportProductsResult, LocalPrinterInfo, LoginRequest,
+    OpenShiftRequest, OpnameSessionDetail, PrintOutcome, Product, ProductFilter, ProductImportRow,
+    ProductPriceTier, ProfitReport, RecalledHeldBill, ReceiptData, RecordOpnameScanRequest,
+    RejectStockAdjustmentRequest, Sale, SaleLineItem, SaleStatus, SaleWithItems, SalesReport,
+    SalesReportFilter, SetPriceTiersRequest, SetupClientRequest, SetupServerRequest,
+    ShiftReportData, StockAdjustment, StockAdjustmentRequest, StockAdjustmentResult,
+    StockOpnameItem, StockOpnameSession, StockReport, StoreSettings, TerminalStatus,
+    UpdateOpnameItemQtyRequest, UpdateStoreSettingsRequest, UpsertProductRequest,
+    UpsertUserRequest, User, VoidSaleRequest,
 };
 use crate::services::core_service::CoreService;
 use crate::services::dispatcher::BackendDispatcher;
@@ -446,15 +447,37 @@ pub fn test_printer_and_drawer(
 // ============================================================================
 
 #[tauri::command]
-pub fn backup_database(state: DispatcherState<'_>, target_path: String) -> AppResult<String> {
+pub async fn backup_database(state: DispatcherState<'_>, target_path: String) -> AppResult<String> {
+    let dispatcher = state.inner().clone();
     let path = PathBuf::from(target_path.trim());
-    state.backup_database(&path)
+    tokio::task::spawn_blocking(move || dispatcher.backup_database(&path))
+        .await
+        .map_err(|err| AppError::Io(err.to_string()))?
 }
 
 #[tauri::command]
-pub fn restore_database(state: DispatcherState<'_>, source_path: String) -> AppResult<()> {
+pub async fn preview_backup(
+    state: DispatcherState<'_>,
+    source_path: String,
+) -> AppResult<BackupPreview> {
+    let dispatcher = state.inner().clone();
     let path = PathBuf::from(source_path.trim());
-    state.restore_database(&path)
+    tokio::task::spawn_blocking(move || dispatcher.preview_backup(&path))
+        .await
+        .map_err(|err| AppError::Io(err.to_string()))?
+}
+
+#[tauri::command]
+pub async fn restore_database(
+    state: DispatcherState<'_>,
+    source_path: String,
+    reviewed: BackupPreview,
+) -> AppResult<()> {
+    let dispatcher = state.inner().clone();
+    let path = PathBuf::from(source_path.trim());
+    tokio::task::spawn_blocking(move || dispatcher.restore_database(&path, &reviewed))
+        .await
+        .map_err(|err| AppError::Io(err.to_string()))?
 }
 
 // ============================================================================

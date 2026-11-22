@@ -10,10 +10,6 @@ import {
 import { useTerminal } from "../../context/TerminalContext";
 import { ipc } from "../../services/ipc";
 import type { FinancialReport } from "../../types/domain";
-import {
-  buildFinancialReportWorkbook,
-  saveWorkbookAsFile,
-} from "../../utils/excelService";
 import { formatRupiah, todayLocalIsoDate } from "../../utils/posCalculator";
 import { ReportThermalModal } from "./ReportThermalModal";
 
@@ -65,7 +61,7 @@ function renderFinancialThermalText(
   lines.push(leftRight("Penjualan Bersih", formatRupiah(report.net_sales, false)));
   lines.push(leftRight("Total Void", formatRupiah(report.total_void_amount, false)));
   lines.push(divider);
-  lines.push(leftRight("Kas Penjualan", formatRupiah(report.cash_sales, false)));
+  lines.push(leftRight("Kas Setelah Void", formatRupiah(report.cash_sales, false)));
   lines.push(leftRight("Kas Masuk Ops", `+${formatRupiah(report.cash_in_amount, false)}`));
   lines.push(leftRight("Kas Keluar Ops", `-${formatRupiah(report.cash_out_amount, false)}`));
   lines.push(leftRight("Selisih Shift", formatRupiah(report.total_shift_discrepancy, false)));
@@ -149,6 +145,7 @@ export const FinancialReportView: React.FC = () => {
     if (!report) return;
     try {
       const storeName = terminalStatus?.store_name || "Mudita Mart";
+      const { buildFinancialReportWorkbook, saveWorkbookAsFile } = await import("../../utils/excelService");
       const wb = buildFinancialReportWorkbook(report, storeName);
       await saveWorkbookAsFile(
         wb,
@@ -348,7 +345,7 @@ export const FinancialReportView: React.FC = () => {
           <div className="col-span-4 bg-white rounded-2xl border border-zinc-200 p-5 shadow-2xs flex flex-col justify-between">
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block">
-                Kas Penjualan Laci &amp; Selisih Shift
+                Kas Penjualan Setelah Void
               </span>
               <div className="text-2xl font-extrabold font-mono text-emerald-700 mt-1.5 tabular-nums">
                 {formatRupiah(report.cash_sales)}
@@ -394,7 +391,7 @@ export const FinancialReportView: React.FC = () => {
                 <th className="py-3 px-4 text-right">Penjualan Kotor</th>
                 <th className="py-3 px-4 text-right">Diskon</th>
                 <th className="py-3 px-4 text-right">Penjualan Bersih</th>
-                <th className="py-3 px-4 text-right">Kas Penjualan</th>
+                <th className="py-3 px-4 text-right">Kas Penjualan Setelah Void</th>
                 <th className="py-3 px-4 text-right">Kas Masuk Ops</th>
                 <th className="py-3 px-4 text-right">Kas Keluar Ops</th>
                 <th className="py-3 px-4 text-right">Selisih Shift</th>

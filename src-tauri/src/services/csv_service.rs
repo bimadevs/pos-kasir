@@ -474,6 +474,8 @@ mod tests {
                 "Kasir 1",
                 &CreateSaleRequest {
                     payment_id: uuid::Uuid::new_v4(),
+                    restore_generation: None,
+                    expected_total: Some(150_000),
                     items: vec![SaleItemInput {
                         product_id: p1.id,
                         quantity: 2,
@@ -576,6 +578,8 @@ mod tests {
                 "Kasir Server",
                 &CreateSaleRequest {
                     payment_id: uuid::Uuid::new_v4(),
+                    restore_generation: None,
+                    expected_total: Some(8_000),
                     items: vec![SaleItemInput {
                         product_id: product.id,
                         quantity: 1,
@@ -625,7 +629,33 @@ mod tests {
 
         let invalid_backup = temp_dir.path().join("invalid.db");
         std::fs::write(&invalid_backup, b"not a SQLite backup").unwrap();
-        assert!(service.restore_database(&admin, &invalid_backup).is_err());
+        assert!(service.preview_backup(&admin, &invalid_backup).is_err());
+        let preview = service.preview_backup(&admin, &backup_file).unwrap();
+        assert_eq!(
+            preview.backup_latest_receipt.as_deref(),
+            Some(receipt.sale.receipt_number.as_str())
+        );
+        assert!(
+            service
+                .restore_database(&admin, &backup_file, &preview)
+                .is_err()
+        );
+        assert!(
+            !temp_dir
+                .path()
+                .join("muditamart-before-restore.db")
+                .exists()
+        );
+        service
+            .close_shift(
+                &admin,
+                &crate::models::CloseShiftRequest {
+                    shift_id: shift.id.clone(),
+                    actual_closing_cash: 8_000,
+                    notes: None,
+                },
+            )
+            .unwrap();
         assert_eq!(
             service
                 .list_products(&admin, &ProductFilter::default())
@@ -634,8 +664,35 @@ mod tests {
             2
         );
 
+        let during_live = service.find_product_by_code(&admin, "899888").unwrap();
+        let old_payment = CreateSaleRequest {
+            payment_id: uuid::Uuid::new_v4(),
+            expected_total: Some(15_000),
+            restore_generation: Some(service.checkout_generation().unwrap()),
+            items: vec![SaleItemInput {
+                product_id: during_live.id,
+                quantity: 1,
+            }],
+            cash_received: 15_000,
+        };
+        service
+            .create_sale(&admin, "Kasir Server", &old_payment)
+            .unwrap();
+        assert!(
+            service
+                .restore_database(&admin, &backup_file, &preview)
+                .is_err()
+        );
+        let preview = service.preview_backup(&admin, &backup_file).unwrap();
+
         // 3. Restore dari backup_file -> jumlah produk harus kembali menjadi 1 ("BKP-001")
-        service.restore_database(&admin, &backup_file).unwrap();
+        service
+            .restore_database(&admin, &backup_file, &preview)
+            .unwrap();
+        assert!(matches!(
+            service.create_sale(&admin, "Kasir Server", &old_payment),
+            Err(crate::error::AppError::PaymentBeforeRestore(_))
+        ));
         let products_after_restore = service
             .list_products(&admin, &ProductFilter::default())
             .unwrap();
@@ -664,7 +721,10 @@ mod tests {
             Some(shift.id)
         );
         let clean = CoreService::new(Arc::new(Database::open_in_memory().unwrap()));
-        clean.restore_database(&admin, &backup_file).unwrap();
+        let clean_preview = clean.preview_backup(&admin, &backup_file).unwrap();
+        clean
+            .restore_database(&admin, &backup_file, &clean_preview)
+            .unwrap();
         assert_eq!(
             clean
                 .get_sale_receipt(&admin, &receipt.sale.id, false)

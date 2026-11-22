@@ -18,23 +18,18 @@ Aplikasi ini dirancang dengan arsitektur **Dual-Mode LAN** dalam satu paket inst
 
 ## Unduh Installer Windows 10/11 (64-bit)
 
-Setiap *push* ke branch `main` secara otomatis diuji dan di-*build* menggunakan **GitHub Actions (`windows-latest`)** mengikuti standar **SemVer Lockstep** menjadi 3 format siap pakai:
+GitHub Actions menguji dan membangun installer Windows untuk peninjauan internal. Installer resmi bertanda tangan diterbitkan dari tag versi yang sudah lulus [pilot operasional](docs/PILOT-WINDOWS.md).
 
-- [**Halaman GitHub Releases (Unduh `.exe` & `.msi` Terbaru)**](https://github.com/bimadevs/pos-kasir/releases/latest)
-  - `pos-kasir_<versi>_x64-setup.exe` — Installer standar Windows (NSIS — **Direkomendasikan**).
-  - `pos-kasir_<versi>_x64_en-US.msi` — Paket installer Windows MSI.
-  - `pos-kasir.exe` — File *portable executable* (langsung jalan tanpa instalasi).
-- [**Catatan Perubahan Versi (`CHANGELOG.md`)**](CHANGELOG.md)
-- [**GitHub Actions Workflow Runs & Artifacts**](https://github.com/bimadevs/pos-kasir/actions/workflows/build-windows.yml)
+- [GitHub Releases](https://github.com/bimadevs/pos-kasir/releases/latest) menyediakan installer NSIS, MSI, dan `mudita-mart.exe`.
+- [GitHub Actions](https://github.com/bimadevs/pos-kasir/actions/workflows/build-windows.yml) menyediakan build internal untuk pengujian.
+- [Catatan perubahan](CHANGELOG.md) memuat detail setiap versi.
 
----
+## Upgrade seluruh terminal
 
-## Upgrade dari v1.x
-
-1. Saat kasir berhenti bertransaksi, buat cadangan database Server Terminal. Nama file tanpa path disimpan di folder data aplikasi.
-2. Pasang versi baru di Server Terminal, lalu masuk sebagai Admin. Buka **Pengaturan** dan salin sertifikat LAN publik serta Pairing Code langsung dari Server Terminal.
-3. Pasang versi yang sama di setiap Client Terminal, lalu isi sertifikat di layar pairing ulang. Konfigurasi printer dan nama terminal tetap tersimpan. Koneksi menggunakan port TCP 3847 secara default.
-4. Uji transaksi, pencetakan, tutup shift, dan restore ke database uji. Jika sebelumnya memakai data contoh, periksa katalog dan stok awal sebelum melayani pelanggan.
+1. Hentikan transaksi toko. Periksa penyelesaian pembayaran tertunda pada setiap terminal, tutup semua shift, lalu buat cadangan Server Terminal di lokasi terpisah.
+2. Pasang versi yang sama pada Server Terminal dan semua Client Terminal sebelum melanjutkan penjualan. Perubahan kontrak checkout memerlukan upgrade bersama.
+3. Untuk upgrade dari v1.x, masuk sebagai Admin di Server Terminal, salin sertifikat publik LAN dan Pairing Code di Pengaturan, lalu pasangkan ulang Client Terminal. Port baku LAN ialah TCP 3847.
+4. Uji satu transaksi, cetak struk, dan tutup shift menggunakan prosedur pilot. Gunakan PC atau database uji untuk latihan pemulihan.
 
 ## Fitur Utama
 

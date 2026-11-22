@@ -23,10 +23,6 @@ import { useTerminal } from "../context/TerminalContext";
 import { ipc } from "../services/ipc";
 import type { Sale, SalesReport, User } from "../types/domain";
 import {
-  buildSalesReportExportWorkbook,
-  saveWorkbookAsFile,
-} from "../utils/excelService";
-import {
   formatDateTimeId,
   formatRupiah,
   todayLocalIsoDate,
@@ -147,6 +143,7 @@ export const ReportsPage: React.FC = () => {
     if (!report) return;
     try {
       const storeTitle = terminalStatus?.store_name || "Mudita Mart";
+      const { buildSalesReportExportWorkbook, saveWorkbookAsFile } = await import("../utils/excelService");
       const wb = buildSalesReportExportWorkbook(report, storeTitle);
       const filename = `laporan-penjualan-${startDate}-sd-${endDate}.xlsx`;
       await saveWorkbookAsFile(wb, filename);

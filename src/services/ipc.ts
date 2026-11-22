@@ -3,6 +3,7 @@ import type {
   ApproveStockAdjustmentRequest,
   AuditLog,
   AuthSession,
+  BackupPreview,
   CashMovement,
   CashMovementRequest,
   CashierShift,
@@ -90,7 +91,7 @@ function parseIpcError(value: string): unknown {
 }
 
 export class IpcError extends Error {
-  constructor(message: string, readonly code?: string) {
+  constructor(message: string, readonly code?: string, readonly updatedTotal?: number) {
     super(message);
   }
 }
@@ -120,6 +121,13 @@ async function callCommand<T>(
         && typeof response.code === "string"
         ? response.code
         : undefined;
+    if (code === "PriceChanged" && response && typeof response === "object"
+        && "message" in response && typeof response.message === "number") {
+      throw new IpcError("Total belanja berubah.", code, response.message);
+    }
+    if (code === "Maintenance") {
+      throw new IpcError("Server sedang dalam pemeliharaan. Coba lagi setelah pemulihan selesai.", code);
+    }
     throw new IpcError(message, code);
   }
 }
@@ -229,8 +237,10 @@ export const ipc = {
     }),
   backupDatabase: (targetPath: string) =>
     callCommand<string>("backup_database", { targetPath }),
-  restoreDatabase: (sourcePath: string) =>
-    callCommand<void>("restore_database", { sourcePath }),
+  previewBackup: (sourcePath: string) =>
+    callCommand<BackupPreview>("preview_backup", { sourcePath }),
+  restoreDatabase: (sourcePath: string, reviewed: BackupPreview) =>
+    callCommand<void>("restore_database", { sourcePath, reviewed }),
 
   // 8. Manajemen Shift Kasir & Rekap Kas Laci
   openShift: (req: OpenShiftRequest) =>

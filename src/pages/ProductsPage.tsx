@@ -26,12 +26,6 @@ import type {
   UpsertProductRequest,
 } from "../types/domain";
 import {
-  buildProductTemplateWorkbook,
-  buildProductsExportWorkbook,
-  parseProductImportExcel,
-  saveWorkbookAsFile,
-} from "../utils/excelService";
-import {
   calculateEffectiveUnitPrice,
   calculateUnitDiscount,
   formatRupiah,
@@ -311,6 +305,7 @@ export const ProductsPage: React.FC = () => {
 
   const handleExportExcel = async () => {
     try {
+      const { buildProductsExportWorkbook, saveWorkbookAsFile } = await import("../utils/excelService");
       const wb = buildProductsExportWorkbook(products);
       const filename = `katalog-produk-${new Date().toISOString().slice(0, 10)}.xlsx`;
       await saveWorkbookAsFile(wb, filename);
@@ -330,6 +325,7 @@ export const ProductsPage: React.FC = () => {
 
   const handleDownloadTemplateExcel = async () => {
     try {
+      const { buildProductTemplateWorkbook, saveWorkbookAsFile } = await import("../utils/excelService");
       const wb = buildProductTemplateWorkbook();
       await saveWorkbookAsFile(wb, "template-import-produk-mudita-mart.xlsx");
       setFeedback({
@@ -355,6 +351,7 @@ export const ProductsPage: React.FC = () => {
       const buffer = await file.arrayBuffer();
       // Pastikan list produk lengkap termuat untuk lookup SKU
       const allProducts = await ipc.listProducts({ only_active: false });
+      const { parseProductImportExcel } = await import("../utils/excelService");
       const summary = await parseProductImportExcel(buffer, allProducts);
       setImportSummary(summary);
       setImportFileName(file.name);

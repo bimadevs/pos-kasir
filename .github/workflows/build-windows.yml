@@ -1,99 +1,172 @@
-name: Build & Release Windows (.exe)
+name: Build & Release Windows
 
 on:
+  pull_request:
   push:
-    branches:
-      - main
-    tags:
-      - "v*"
+    branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publikasikan rilis dari tag yang sudah lulus pilot Windows
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
 
 jobs:
   build-windows:
-    name: Build Windows x64 (.exe & .msi)
     runs-on: windows-latest
-
+    environment: ${{ inputs.publish && 'production' || 'windows-build' }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v4
         with:
           version: 10
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: "pnpm"
+          cache: pnpm
 
-      - name: Install Rust Stable Toolchain (MSVC x64)
-        uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
 
-      - name: Cache Rust Build Artifacts
-        uses: swatinem/rust-cache@v2
+      - uses: swatinem/rust-cache@v2
         with:
-          workspaces: "./src-tauri -> target"
+          workspaces: ./src-tauri -> target
 
-      - name: Install Frontend Dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Run Frontend Unit Tests (Vitest)
-        run: pnpm test
-
-      - name: Run Backend Rust Tests (SQLite, ESC/POS, LAN)
-        run: cargo test --manifest-path src-tauri/Cargo.toml
-
-      - name: Read Application Version (SemVer Lockstep)
-        id: app_version
+      - name: Verify version and release ref
+        id: version
         shell: pwsh
+        env:
+          PUBLISH: ${{ inputs.publish || false }}
         run: |
-          $ver = node -p "require('./package.json').version"
-          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          Write-Host "Building Mudita Mart v$ver"
+          $version = node -p "require('./package.json').version"
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid package version: $version" }
+          if ($env:PUBLISH -eq 'true' -and $env:GITHUB_REF -ne "refs/tags/v$version") {
+            throw "Select the pilot-tested tag v$version before publishing."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
 
-      - name: Build Tauri Windows Application (.exe & .msi)
-        run: pnpm tauri build
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
 
-      - name: Upload Windows Installer & Portable .exe Artifacts
-        uses: actions/upload-artifact@v4
+      - name: Build internal Windows installer
+        if: ${{ !inputs.publish }}
+        run: pnpm tauri build --bundles nsis,msi
+
+      - name: Build and verify signed Windows installer
+        if: ${{ inputs.publish }}
+        shell: pwsh
+        env:
+          SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PASSWORD }}
+          SIGNING_TIMESTAMP_URL: ${{ vars.WINDOWS_SIGNING_TIMESTAMP_URL }}
+        run: |
+          if (-not $env:SIGNING_PFX_BASE64 -or -not $env:SIGNING_PASSWORD -or -not $env:SIGNING_TIMESTAMP_URL) {
+            throw 'Configure Windows signing in the production environment before publishing.'
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP 'muditamart-signing.pfx'
+          $overlay = Join-Path $env:RUNNER_TEMP 'muditamart-signing.json'
+          $cert = $null
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGNING_PFX_BASE64))
+            $password = ConvertTo-SecureString $env:SIGNING_PASSWORD -AsPlainText -Force
+            Remove-Item Env:SIGNING_PFX_BASE64,Env:SIGNING_PASSWORD
+            $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation 'Cert:\CurrentUser\My' -Password $password |
+              Where-Object HasPrivateKey
+            if (@($cert).Count -ne 1) { throw 'The signing PFX must contain one certificate with a private key.' }
+            @{
+              bundle = @{ windows = @{
+                certificateThumbprint = $cert.Thumbprint
+                digestAlgorithm = 'sha256'
+                timestampUrl = $env:SIGNING_TIMESTAMP_URL
+                tsp = $true
+              } }
+            } | ConvertTo-Json -Depth 4 | Set-Content $overlay
+            pnpm tauri build --bundles nsis,msi --config $overlay
+            if ($LASTEXITCODE -ne 0) { throw 'Signed Tauri build failed.' }
+
+            $artifacts = @(
+              (Get-Item 'src-tauri/target/release/mudita-mart.exe')
+              (Get-Item 'src-tauri/target/release/bundle/nsis/*.exe')
+              (Get-Item 'src-tauri/target/release/bundle/msi/*.msi')
+            )
+            if ($artifacts.Count -ne 3) { throw 'Expected one NSIS, one MSI and one portable executable.' }
+            foreach ($file in $artifacts) {
+              $signature = Get-AuthenticodeSignature -LiteralPath $file.FullName
+              if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $cert.Thumbprint -or -not $signature.TimeStamperCertificate) {
+                throw "Missing valid timestamped release signature for $($file.Name)"
+              }
+            }
+          } finally {
+            Remove-Item $pfx,$overlay -ErrorAction SilentlyContinue
+            foreach ($item in $cert) {
+              Remove-Item "Cert:\CurrentUser\My\$($item.Thumbprint)" -ErrorAction SilentlyContinue
+            }
+          }
+
+      - uses: actions/upload-artifact@v4
         with:
-          name: mudita-mart-v${{ steps.app_version.outputs.version }}-windows-x64
+          name: mudita-mart-${{ inputs.publish && 'signed' || 'internal' }}-v${{ steps.version.outputs.version }}-windows-x64
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/msi/*.msi
             src-tauri/target/release/mudita-mart.exe
           if-no-files-found: error
 
-      - name: Publish to GitHub Releases
-        uses: softprops/action-gh-release@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  publish-windows:
+    needs: build-windows
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
         with:
-          tag_name: v${{ steps.app_version.outputs.version }}
-          name: "Mudita Mart v${{ steps.app_version.outputs.version }} — Windows 10/11 (64-bit)"
-          body: |
-            ## Mudita Mart v${{ steps.app_version.outputs.version }} (Windows 10/11 64-bit)
+          ref: ${{ github.sha }}
 
-            Aplikasi Point-of-Sale (Kasir) Ritel Minimarket Desktop dengan arsitektur **Dual-Mode LAN (`Server Terminal` & `Client Terminal`)**, **SQLite WAL Atomic**, dan **Raw ESC/POS Thermal Printer**.
+      - uses: actions/download-artifact@v4
+        with:
+          name: mudita-mart-signed-v${{ needs.build-windows.outputs.version }}-windows-x64
+          path: release-files
 
-            ### Pilihan File Unduhan:
-            1. **`Mudita Mart_${{ steps.app_version.outputs.version }}_x64-setup.exe` (Direkomendasikan)** — Installer standar Windows (NSIS).
-            2. **`Mudita Mart_${{ steps.app_version.outputs.version }}_x64_en-US.msi`** — Paket installer Windows MSI.
-            3. **`mudita-mart.exe`** — File *portable executable* (dapat langsung dijalankan tanpa instalasi pada Windows 10/11 yang sudah memiliki Microsoft Edge WebView2).
-
-            Lihat detail perubahan lengkap pada [`CHANGELOG.md`](https://github.com/bimadevs/pos-kasir/blob/main/CHANGELOG.md).
-          draft: false
-          prerelease: false
-          fail_on_unmatched_files: true
-          overwrite_files: true
-          files: |
-            src-tauri/target/release/bundle/nsis/*.exe
-            src-tauri/target/release/bundle/msi/*.msi
-            src-tauri/target/release/mudita-mart.exe
+      - name: Publish the installer once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build-windows.outputs.version }}
+          BUILD_SHA: ${{ github.sha }}
+        run: |
+          mapfile -d '' files < <(find release-files -type f -print0)
+          test "${#files[@]}" -eq 3
+          awk -v version="$VERSION" '
+            /^## \[/ {
+              if (printing) exit
+              printing = index($0, "## [" version "]") == 1
+              next
+            }
+            printing { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          test -s "$RUNNER_TEMP/release-notes.md"
+          tag="refs/tags/v$VERSION"
+          remote_refs=$(git ls-remote --exit-code origin "$tag" "$tag^{}")
+          tagged_sha=$(awk -v tag="$tag" '
+            $2 == tag { direct = $1 }
+            $2 == tag "^{}" { peeled = $1 }
+            END { print (peeled ? peeled : direct) }
+          ' <<< "$remote_refs")
+          test "$tagged_sha" = "$BUILD_SHA"
+          gh release create "v$VERSION" "${files[@]}" --verify-tag \
+            --title "Mudita Mart v$VERSION — Windows 10/11 (64-bit)" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"

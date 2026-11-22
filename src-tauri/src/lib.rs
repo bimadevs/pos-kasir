@@ -176,6 +176,7 @@ pub fn run() {
             commands::kick_cash_drawer,
             commands::test_printer_and_drawer,
             commands::backup_database,
+            commands::preview_backup,
             commands::restore_database,
             commands::open_shift,
             commands::get_active_shift,

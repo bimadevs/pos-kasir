@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ShieldAlert, X } from "lucide-react";
+import { ipc, IpcError } from "../../services/ipc";
 import type { Sale } from "../../types/domain";
 import { formatRupiah } from "../../utils/posCalculator";
 
@@ -46,6 +47,15 @@ export const VoidPinModal: React.FC<VoidPinModalProps> = ({
       setAdminPin("");
       onClose();
     } catch (err) {
+      if (err instanceof IpcError && (err.code === "Network" || err.message.includes("sudah pernah dibatalkan"))) {
+        const receipt = await ipc.getSaleReceipt(sale.id).catch(() => null);
+        if (receipt?.sale.status === "VOIDED") {
+          setError("Void sudah tercatat. Periksa kas fisik bersama Admin untuk memastikan uang dikembalikan satu kali.");
+          return;
+        }
+        setError("Status Void belum dapat dipastikan. Periksa riwayat struk ini setelah koneksi pulih sebelum menyerahkan uang.");
+        return;
+      }
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setSubmitting(false);
@@ -82,7 +92,7 @@ export const VoidPinModal: React.FC<VoidPinModalProps> = ({
           )}
 
           <div className="bg-amber-50/80 border border-amber-200 text-amber-900 rounded-xl p-3 text-xs leading-relaxed">
-            <strong>Perhatian:</strong> Pembatalan transaksi (Void) akan mengembalikan stok seluruh barang pada struk ini secara otomatis dan tidak dapat dibatalkan.
+            Void mengembalikan seluruh stok pada struk. Serahkan uang setelah Void berhasil. Jika shift asal sudah ditutup, uang keluar dicatat pada shift aktif terminal ini.
           </div>
 
           <div>

@@ -35,7 +35,16 @@ export interface LocalConfig {
   printer: PrinterConfig;
 }
 
+export interface BackupPreview {
+  path: string;
+  modified_at_ms: number;
+  size_bytes: number;
+  backup_latest_receipt: string | null;
+  active_latest_receipt: string | null;
+}
+
 export interface TerminalStatus {
+  restore_generation?: string | null;
   config: LocalConfig;
   local_lan_ips: string[];
   lan_connected: boolean;
@@ -268,6 +277,8 @@ export interface SaleItemInput {
 
 export interface CreateSaleRequest {
   payment_id: string;
+  expected_total: number;
+  restore_generation?: string | null;
   items: SaleItemInput[];
   cash_received: number;
 }

@@ -95,6 +95,8 @@ Saat `F8` ditekan:
 - Menampilkan `KEMBALIAN` secara *live* (hijau jika $\ge 0$, merah `"Kurang Rp ..."` jika uang belum cukup).
 - Menekan `Enter` saat nominal cukup langsung mengeksekusi transaksi atomik, mencetak struk, membuka laci uang, dan menampilkan **Layar Sukses & Nominal Kembalian Besar** (tekan `Enter` atau `Esc` atau langsung scan barang baru untuk memulai pelanggan berikutnya).
 
+Jika total Server Terminal berubah, dialog pembayaran menunjukkan total sebelumnya dan total baru. Pertahankan nominal tunai yang sudah diterima dan minta konfirmasi ulang. F9 pada dialog ini hanya mengisi nominal uang pas. Jika status pembayaran belum diketahui, tampilkan ID dan fokuskan tombol pemeriksaan ulang. Jika pembayaran tercatat tetapi cetak gagal, tampilkan nomor struk dan fokuskan Cetak Ulang.
+
 ### 4.4. Modal Otorisasi `Void` dengan PIN Admin (`VoidPinModal`)
 Saat **Cashier** (atau **Admin**) memilih tombol **Void** pada salah satu transaksi di **Riwayat Transaksi Hari Ini**:
 - Menampilkan ringkasan struk yang akan dibatalkan (`No. Struk`, `Jam`, `Total Rp`, daftar barang).

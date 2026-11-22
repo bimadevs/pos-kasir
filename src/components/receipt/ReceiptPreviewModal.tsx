@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   CheckCircle2,
   FileText,
@@ -19,16 +19,27 @@ export const ReceiptPreviewModal: React.FC = () => {
   const {
     previewReceipt,
     previewOutcome,
+    previewPrintError,
     openReceiptPreview,
     closeReceiptPreview,
     terminalStatus,
   } = useTerminal();
 
   const [printing, setPrinting] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const printingRef = useRef(false);
+  const printAgainButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const [statusMessage, setStatusMessage] = useState<{ receipt: ReceiptData; error: string } | null>(null);
+  const printError = (statusMessage?.receipt === previewReceipt ? statusMessage?.error : null) ?? previewPrintError;
+
+  useEffect(() => {
+    if (previewPrintError) printAgainButton.current?.focus();
+    else if (previewReceipt) closeButton.current?.focus();
+  }, [previewPrintError, previewReceipt]);
 
   const handlePrintAgain = async () => {
-    if (!previewReceipt) return;
+    if (!previewReceipt || printingRef.current) return;
+    printingRef.current = true;
     setPrinting(true);
     setStatusMessage(null);
     try {
@@ -38,12 +49,11 @@ export const ReceiptPreviewModal: React.FC = () => {
       };
       const outcome = await ipc.printReceipt(reprintData);
       openReceiptPreview(reprintData, outcome);
-      setStatusMessage("Struk berhasil dikirim ke printer (Cetakan Ulang).");
+
     } catch (err) {
-      setStatusMessage(
-        `Gagal mencetak: ${err instanceof Error ? err.message : String(err)}`
-      );
+      setStatusMessage({ receipt: previewReceipt, error: err instanceof Error ? err.message : String(err) });
     } finally {
+      printingRef.current = false;
       setPrinting(false);
     }
   };
@@ -51,7 +61,8 @@ export const ReceiptPreviewModal: React.FC = () => {
   useEffect(() => {
     if (!previewReceipt && !previewOutcome) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" || e.key === "Enter") {
+      if (e.repeat || printingRef.current) return;
+      if (e.key === "Escape" || (e.key === "Enter" && e.target !== printAgainButton.current)) {
         e.preventDefault();
         closeReceiptPreview();
       } else if (e.key === "F10") {
@@ -85,7 +96,7 @@ export const ReceiptPreviewModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/40 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in duration-150">
-      <div className="bg-white rounded-2xl shadow-2xl border border-zinc-200 w-full max-w-xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div role="dialog" aria-modal="true" aria-label="Pratinjau struk kasir" className="bg-white rounded-2xl shadow-2xl border border-zinc-200 w-full max-w-xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Modal Topbar */}
         <div className="bg-emerald-700 text-white px-5 py-3.5 flex items-center justify-between border-b border-emerald-800/80 shadow-xs">
           <div className="flex items-center gap-3">
@@ -131,8 +142,7 @@ export const ReceiptPreviewModal: React.FC = () => {
         <div className="bg-zinc-100/90 border-b border-zinc-200 px-5 py-2.5 flex items-center justify-between text-xs text-zinc-600">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-zinc-700">Tampilan Asli Struk (ESC/POS)</span>
-            <span className="text-zinc-400">•</span>
-            <span className="text-zinc-500 font-mono text-[11px]">{cols} Kolom</span>
+
           </div>
 
           <div className="flex items-center gap-3">
@@ -151,15 +161,22 @@ export const ReceiptPreviewModal: React.FC = () => {
             )}
             <span className="flex items-center gap-1.5 font-medium text-zinc-700">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              {receipt?.is_reprint ? "Cetakan Ulang" : "Transaksi Berhasil"}
+              {receipt?.sale.status === "VOIDED" ? "Transaksi dibatalkan"
+                : receipt?.is_reprint ? "Cetak ulang" : "Pembayaran tercatat"}
             </span>
           </div>
         </div>
 
-        {statusMessage && (
-          <div className="bg-teal-50 border-b border-teal-200 px-5 py-2 text-xs text-teal-900 font-medium">
-            {statusMessage}
+        {printError ? (
+          <div role="alert" className="space-y-1 border-b border-amber-200 bg-amber-50 px-5 py-3 text-xs text-amber-950">
+            <p className="font-semibold">Pembayaran {receipt?.sale.receipt_number} tercatat. Struk gagal dicetak.</p>
+            <p>{printError}</p>
+            <p>Periksa printer lalu cetak ulang.</p>
           </div>
+        ) : previewOutcome && (
+          <p role="status" className="border-b border-teal-200 bg-teal-50 px-5 py-2 text-xs text-teal-900">
+            {previewOutcome.simulated ? "Pratinjau dari printer simulasi." : "Struk dikirim ke printer."}
+          </p>
         )}
 
         {/* Scrollable Receipt Area */}
@@ -179,12 +196,13 @@ export const ReceiptPreviewModal: React.FC = () => {
         {/* Modal Footer Actions */}
         <div className="bg-zinc-50 border-t border-zinc-200 px-6 py-4 flex items-center justify-between">
           <span className="text-xs text-zinc-500">
-            Tekan <kbd className="kbd-key">Enter</kbd> atau <kbd className="kbd-key">Esc</kbd> untuk menutup
+            <kbd className="kbd-key">Esc</kbd> untuk menutup
           </span>
           <div className="flex items-center gap-2.5">
             {previewReceipt && (
               <button
                 type="button"
+                ref={printAgainButton}
                 onClick={() => void handlePrintAgain()}
                 disabled={printing}
                 className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-800 text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shadow-2xs"
@@ -196,6 +214,7 @@ export const ReceiptPreviewModal: React.FC = () => {
             <button
               type="button"
               onClick={closeReceiptPreview}
+              ref={closeButton}
               autoFocus
               className="px-5 py-2.5 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white transition-all cursor-pointer shadow-xs"
             >

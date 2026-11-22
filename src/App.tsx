@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import "./App.css";
 import { TopBar } from "./components/layout/TopBar";
 import { ReceiptPreviewModal } from "./components/receipt/ReceiptPreviewModal";
@@ -6,13 +6,14 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import { TerminalProvider, useTerminal } from "./context/TerminalContext";
 import { LoginPage } from "./pages/LoginPage";
 import { PosRegisterPage } from "./pages/PosRegisterPage";
-import { ProductsPage } from "./pages/ProductsPage";
-import { ReportsPage } from "./pages/ReportsPage";
-import { SettingsPage } from "./pages/SettingsPage";
 import { SetupWizardPage } from "./pages/SetupWizardPage";
-import { StockAdjustmentPage } from "./pages/StockAdjustmentPage";
-import { UsersPage } from "./pages/UsersPage";
 import type { AppNavTab } from "./types/domain";
+
+const ProductsPage = lazy(() => import("./pages/ProductsPage").then((module) => ({ default: module.ProductsPage })));
+const ReportsPage = lazy(() => import("./pages/ReportsPage").then((module) => ({ default: module.ReportsPage })));
+const SettingsPage = lazy(() => import("./pages/SettingsPage").then((module) => ({ default: module.SettingsPage })));
+const StockAdjustmentPage = lazy(() => import("./pages/StockAdjustmentPage").then((module) => ({ default: module.StockAdjustmentPage })));
+const UsersPage = lazy(() => import("./pages/UsersPage").then((module) => ({ default: module.UsersPage })));
 
 const AppShell: React.FC = () => {
   const { terminalStatus, loadingTerminal } = useTerminal();
@@ -93,11 +94,13 @@ const AppShell: React.FC = () => {
         {activeTab === "POS" && canAccessPos && (
           <PosRegisterPage onNavigateTab={setActiveTab} />
         )}
-        {activeTab === "PRODUCTS" && canManageProducts && <ProductsPage />}
-        {activeTab === "STOCK" && canAdjustStock && <StockAdjustmentPage />}
-        {activeTab === "REPORTS" && canViewReports && <ReportsPage />}
-        {activeTab === "USERS" && canManageUsers && <UsersPage />}
-        {activeTab === "SETTINGS" && <SettingsPage />}
+        <Suspense fallback={<p role="status" className="p-6 text-sm text-zinc-600">Memuat halaman…</p>}>
+          {activeTab === "PRODUCTS" && canManageProducts && <ProductsPage />}
+          {activeTab === "STOCK" && canAdjustStock && <StockAdjustmentPage />}
+          {activeTab === "REPORTS" && canViewReports && <ReportsPage />}
+          {activeTab === "USERS" && canManageUsers && <UsersPage />}
+          {activeTab === "SETTINGS" && <SettingsPage />}
+        </Suspense>
       </main>
 
       <ReceiptPreviewModal />

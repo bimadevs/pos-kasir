@@ -18,11 +18,14 @@ impl IntoResponse for AppError {
             AppError::Unauthorized(_) => StatusCode::UNAUTHORIZED,
             AppError::Forbidden(_) => StatusCode::FORBIDDEN,
             AppError::NotFound(_) => StatusCode::NOT_FOUND,
-            AppError::Conflict(_) => StatusCode::CONFLICT,
+            AppError::Conflict(_)
+            | AppError::PriceChanged(_)
+            | AppError::PaymentBeforeRestore(_) => StatusCode::CONFLICT,
             AppError::Database(_) | AppError::Io(_) | AppError::Hardware(_) => {
                 StatusCode::INTERNAL_SERVER_ERROR
             }
             AppError::Network(_) => StatusCode::BAD_GATEWAY,
+            AppError::Maintenance => StatusCode::SERVICE_UNAVAILABLE,
         };
         (status, Json(self)).into_response()
     }

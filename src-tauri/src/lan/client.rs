@@ -359,10 +359,19 @@ impl RemoteHttpClient {
         req: &CreateSaleRequest,
     ) -> AppResult<ReceiptData> {
         let resp = self
-            .request(Method::POST, "/api/v1/sales", Some(token))
+            .request(Method::POST, "/api/v2/sales", Some(token))
             .json(req)
             .send()
             .await?;
+        if resp.status() == reqwest::StatusCode::NOT_FOUND
+            && !resp
+                .headers()
+                .get(reqwest::header::CONTENT_TYPE)
+                .and_then(|value| value.to_str().ok())
+                .is_some_and(|value| value.starts_with("application/json"))
+        {
+            return Err(AppError::Conflict("ID pembayaran belum dapat diperiksa. Perbarui Server dan semua Client Terminal sebelum melanjutkan.".into()));
+        }
         Self::parse_response(resp).await
     }
 

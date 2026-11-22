@@ -24,9 +24,11 @@ interface TerminalContextValue {
   refreshActiveShift: () => Promise<CashierShift | null>;
   previewReceipt: ReceiptData | null;
   previewOutcome: PrintOutcome | null;
+  previewPrintError: string | null;
   openReceiptPreview: (
     receipt: ReceiptData,
     outcome?: PrintOutcome | null,
+    printError?: string | null,
   ) => void;
   closeReceiptPreview: () => void;
   previewShiftReport: ShiftReportData | null;
@@ -56,6 +58,7 @@ export const TerminalProvider: React.FC<{ children: React.ReactNode }> = ({
   const [previewOutcome, setPreviewOutcome] = useState<PrintOutcome | null>(
     null,
   );
+  const [previewPrintError, setPreviewPrintError] = useState<string | null>(null);
   const [previewShiftReport, setPreviewShiftReport] =
     useState<ShiftReportData | null>(null);
   const pollingTerminalRef = useRef(false);
@@ -65,7 +68,17 @@ export const TerminalProvider: React.FC<{ children: React.ReactNode }> = ({
     useCallback(async (): Promise<TerminalStatus | null> => {
       try {
         const status = await ipc.getTerminalStatus();
-        setTerminalStatus(status);
+        setTerminalStatus((previous) => ({
+          ...status,
+          restore_generation: status.restore_generation
+            ?? (previous && previous.config.terminal_mode === status.config.terminal_mode
+              && previous.config.terminal_name === status.config.terminal_name
+              && previous.config.client_target_ip === status.config.client_target_ip
+              && previous.config.client_target_port === status.config.client_target_port
+              && previous.config.lan_certificate === status.config.lan_certificate
+              ? previous.restore_generation
+              : undefined),
+        }));
         return status;
       } catch (err) {
         console.error("Gagal membaca status terminal:", err);
@@ -121,8 +134,9 @@ export const TerminalProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [refreshTerminalStatus, refreshActiveShift]);
 
   const openReceiptPreview = useCallback(
-    (receipt: ReceiptData, outcome?: PrintOutcome | null) => {
+    (receipt: ReceiptData, outcome?: PrintOutcome | null, printError?: string | null) => {
       setPreviewReceipt(receipt);
+      setPreviewPrintError(printError ?? null);
       setPreviewOutcome(outcome ?? null);
     },
     [],
@@ -130,6 +144,7 @@ export const TerminalProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const closeReceiptPreview = useCallback(() => {
     setPreviewReceipt(null);
+    setPreviewPrintError(null);
     setPreviewOutcome(null);
   }, []);
 
@@ -157,6 +172,7 @@ export const TerminalProvider: React.FC<{ children: React.ReactNode }> = ({
         refreshActiveShift,
         previewReceipt,
         previewOutcome,
+        previewPrintError,
         openReceiptPreview,
         closeReceiptPreview,
         previewShiftReport,

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckCircle2,
   Database,
@@ -13,8 +13,31 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useTerminal } from "../context/TerminalContext";
 import { ipc } from "../services/ipc";
-import type { LocalPrinterInfo, PrinterConfig } from "../types/domain";
+import type { BackupPreview, LocalPrinterInfo, PrinterConfig } from "../types/domain";
+import { todayLocalIsoDate } from "../utils/posCalculator";
 import { APP_VERSION_LABEL } from "../version";
+
+function readMaintenanceNote(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function saveMaintenanceNote(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Status remains visible for the current session when local storage is unavailable.
+  }
+}
+
+function printerTestKey(config: PrinterConfig): string {
+  return `muditamart:printer-test:${JSON.stringify([
+    config.printer_name, config.paper_width, config.left_margin_chars ?? 0, config.auto_open_drawer,
+  ])}`;
+}
 
 const VIRTUAL_PRINTER_NAME = "Mudita Mart Virtual Thermal Printer (Simulasi)";
 
@@ -74,9 +97,19 @@ export const SettingsPage: React.FC = () => {
 
   // Database Backup & Restore state (Admin on Server)
   const [backupPath, setBackupPath] = useState<string>(
-    `muditamart-backup-${new Date().toISOString().slice(0, 10)}.db`
+    `muditamart-backup-${todayLocalIsoDate()}.db`
   );
-  const [restorePath, setRestorePath] = useState<string>("");
+  const [restorePath, setRestorePath] = useState("");
+  const [restorePreview, setRestorePreview] = useState<BackupPreview | null>(null);
+  const [databaseAction, setDatabaseAction] = useState<"backup" | "preview" | "restore" | null>(null);
+  const databaseBusy = useRef(false);
+  const savedPrinterTestKey = cfg ? printerTestKey(cfg.printer) : null;
+  const lastBackupKey = "muditamart:last-backup";
+  const [lastBackup, setLastBackup] = useState(() => readMaintenanceNote(lastBackupKey));
+  const [printerTestResults, setPrinterTestResults] = useState<Record<string, string>>({});
+  const lastPrinterTest = savedPrinterTestKey
+    ? printerTestResults[savedPrinterTestKey] ?? readMaintenanceNote(savedPrinterTestKey)
+    : null;
 
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -189,18 +222,25 @@ export const SettingsPage: React.FC = () => {
   };
 
   const handleTestPrint = async () => {
-    try {
-      const currentPrinter: PrinterConfig = {
+    const currentPrinter: PrinterConfig = {
         printer_name: printerName,
         paper_width: paperWidth,
         left_margin_chars: leftMarginChars,
         auto_open_drawer: autoOpenDrawer,
         preview_on_screen: previewOnScreen,
-      };
+    };
+    const testKey = printerTestKey(currentPrinter);
+    const noteTest = (status: string) => {
+      const result = `${status} · ${new Date().toLocaleString("id-ID")}`;
+      saveMaintenanceNote(testKey, result);
+      setPrinterTestResults((previous) => ({ ...previous, [testKey]: result }));
+    };
+    try {
       const outcome = await ipc.testPrinterAndDrawer(
         currentPrinter,
         autoOpenDrawer
       );
+      noteTest(outcome.simulated ? "Simulasi berhasil" : "Uji dikirim ke printer");
       openReceiptPreview(
         {
           store_name: storeName || "Mudita Mart",
@@ -234,9 +274,12 @@ export const SettingsPage: React.FC = () => {
       );
       setFeedback({
         type: "success",
-        message: `Test print berhasil dikirim ke "${outcome.printer_name}".`,
+        message: outcome.simulated
+          ? "Simulasi cetak berhasil."
+          : `Uji dikirim ke "${outcome.printer_name}". Periksa hasil cetak di printer.`,
       });
     } catch (err) {
+      noteTest("Uji gagal");
       setFeedback({
         type: "error",
         message: `Gagal test print: ${
@@ -301,39 +344,52 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
-  const handleBackupDatabase = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!backupPath.trim()) return;
+  const runDatabaseAction = async (
+    action: NonNullable<typeof databaseAction>,
+    operation: () => Promise<void>,
+  ) => {
+    if (databaseBusy.current) return;
+    databaseBusy.current = true;
+    setDatabaseAction(action);
+    setFeedback(null);
     try {
-      const savedPath = await ipc.backupDatabase(backupPath.trim());
-      setFeedback({
-        type: "success",
-        message: `Backup database SQLite berhasil disimpan di: ${savedPath}`,
-      });
+      await operation();
     } catch (err) {
-      setFeedback({
-        type: "error",
-        message: `Gagal backup: ${
-          err instanceof Error ? err.message : String(err)
-        }`,
-      });
+      setFeedback({ type: "error", message: err instanceof Error ? err.message : String(err) });
+    } finally {
+      databaseBusy.current = false;
+      setDatabaseAction(null);
     }
   };
 
-  const handleRestoreDatabase = async (e: React.FormEvent) => {
+  const handleBackupDatabase = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!backupPath.trim()) return;
+    void runDatabaseAction("backup", async () => {
+      const savedPath = await ipc.backupDatabase(backupPath.trim());
+      const savedAt = new Date().toISOString();
+      saveMaintenanceNote(lastBackupKey, savedAt);
+      setLastBackup(savedAt);
+      setFeedback({ type: "success", message: `Cadangan disimpan di ${savedPath}` });
+    });
+  };
+
+  const handlePreviewBackup = (e: React.FormEvent) => {
     e.preventDefault();
     if (!restorePath.trim()) return;
-    try {
-      await ipc.restoreDatabase(restorePath.trim());
+    setRestorePreview(null);
+    void runDatabaseAction("preview", async () => {
+      setRestorePreview(await ipc.previewBackup(restorePath.trim()));
+    });
+  };
+
+  const handleRestoreDatabase = () => {
+    if (!restorePreview) return;
+    void runDatabaseAction("restore", async () => {
+      await ipc.restoreDatabase(restorePath.trim(), restorePreview);
+      setRestorePreview(null);
       await logout();
-    } catch (err) {
-      setFeedback({
-        type: "error",
-        message: `Gagal restore: ${
-          err instanceof Error ? err.message : String(err)
-        }`,
-      });
-    }
+    });
   };
 
   const lanIps = terminalStatus?.local_lan_ips || [];
@@ -396,8 +452,21 @@ export const SettingsPage: React.FC = () => {
         </div>
       </div>
 
+      <section aria-label="Kesiapan terminal" className="rounded-xl border border-zinc-200 bg-white px-5 py-4">
+        <h2 className="text-sm font-bold text-zinc-900">Kesiapan terminal</h2>
+        <dl className="mt-3 grid grid-cols-2 gap-4 text-xs lg:grid-cols-4">
+          <div><dt className="text-zinc-600">Versi aplikasi</dt><dd className="mt-1 font-semibold">{APP_VERSION_LABEL}</dd></div>
+          <div><dt className="text-zinc-600">Server LAN</dt><dd className="mt-1 font-semibold">{terminalStatus?.lan_connected ? (isServer ? "Melayani LAN" : "Terhubung") : "Tidak terhubung"}</dd></div>
+          {isServer && isAdmin && (
+            <div><dt className="text-zinc-600">Cadangan terakhir</dt><dd className="mt-1 font-semibold">{lastBackup ? new Date(lastBackup).toLocaleString("id-ID") : "Belum tercatat"}</dd></div>
+          )}
+          <div><dt className="text-zinc-600">Uji printer tersimpan</dt><dd className="mt-1 font-semibold">{lastPrinterTest ?? "Belum diuji"}</dd></div>
+        </dl>
+      </section>
+
       {feedback && (
         <div
+          role={feedback.type === "error" ? "alert" : "status"}
           className={`px-4 py-3 rounded-xl border flex items-center justify-between text-xs font-semibold ${
             feedback.type === "success"
               ? "bg-emerald-50 border-emerald-200 text-emerald-800"
@@ -860,12 +929,14 @@ export const SettingsPage: React.FC = () => {
                   1. Buat Cadangan Database (Backup SQLite)
                 </label>
                 <p className="text-zinc-500">
-                  Masukkan nama file atau path tujuan untuk menyimpan salinan utuh database <code>muditamart.db</code>.
+                  Simpan cadangan setiap hari. Gunakan path ke media atau lokasi yang terpisah dari PC Server Terminal.
                 </p>
                 <div className="flex gap-2">
                   <input
                     type="text"
                     required
+                    aria-label="Lokasi penyimpanan cadangan"
+                    disabled={databaseAction !== null}
                     value={backupPath}
                     onChange={(e) => setBackupPath(e.target.value)}
                     placeholder="muditamart-backup.db"
@@ -873,41 +944,65 @@ export const SettingsPage: React.FC = () => {
                   />
                   <button
                     type="submit"
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white font-bold shrink-0 transition-all cursor-pointer shadow-xs"
+                    disabled={databaseAction !== null}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 disabled:opacity-50 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white font-bold shrink-0 transition-all cursor-pointer shadow-xs"
                   >
                     <HardDriveDownload className="w-4 h-4" />
-                    Backup Sekarang
+                    {databaseAction === "backup" ? "Mencadangkan…" : "Buat cadangan"}
                   </button>
                 </div>
               </form>
 
               <form
-                onSubmit={(e) => void handleRestoreDatabase(e)}
+                onSubmit={handlePreviewBackup}
                 className="space-y-3"
               >
                 <label className="block font-bold uppercase tracking-wider text-zinc-600">
                   2. Pulihkan Database dari File Cadangan (Restore)
                 </label>
                 <p className="text-zinc-500">
-                  Masukkan path file cadangan <code>.db</code> yang valid. Sistem otomatis membuat salinan pengaman sebelum menimpa data.
+                  Tutup semua shift aktif dan tinjau file cadangan sebelum memulihkan. Sistem membuat salinan pengaman sebelum mengganti database aktif.
                 </p>
                 <div className="flex gap-2">
                   <input
                     type="text"
                     required
+                    aria-label="Lokasi file yang akan dipulihkan"
+                    disabled={databaseAction !== null}
                     value={restorePath}
-                    onChange={(e) => setRestorePath(e.target.value)}
+                    onChange={(e) => {
+                      setRestorePath(e.target.value);
+                      setRestorePreview(null);
+                    }}
                     placeholder="C:\Cadangan\muditamart-backup.db"
                     className="flex-1 px-3.5 py-2 font-mono border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all placeholder:text-zinc-400"
                   />
                   <button
                     type="submit"
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 active:bg-amber-700 active:scale-[0.98] text-white font-bold shrink-0 transition-all cursor-pointer shadow-xs"
+                    disabled={databaseAction !== null}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 disabled:opacity-50 hover:bg-amber-500 active:bg-amber-700 active:scale-[0.98] text-white font-bold shrink-0 transition-all cursor-pointer shadow-xs"
                   >
                     <HardDriveUpload className="w-4 h-4" />
-                    Restore Database
+                    {databaseAction === "preview" ? "Memeriksa…" : "Tinjau cadangan"}
                   </button>
                 </div>
+                {restorePreview && (
+                  <section aria-label="Konfirmasi pemulihan" className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">
+                    <p role="status" className="font-semibold">Cadangan diperbarui {new Date(restorePreview.modified_at_ms).toLocaleString("id-ID")}</p>
+                    <p className="break-all">{restorePreview.path}</p>
+                    <dl className="space-y-1">
+                      <div><dt className="inline font-semibold">Struk terakhir di database aktif</dt> <dd className="inline">{restorePreview.active_latest_receipt ?? "Belum ada"}</dd></div>
+                      <div><dt className="inline font-semibold">Struk terakhir di cadangan</dt> <dd className="inline">{restorePreview.backup_latest_receipt ?? "Belum ada"}</dd></div>
+                    </dl>
+                    <p>Data yang lebih baru akan terganti. Operasi terminal berhenti selama pemulihan. Semua pengguna perlu masuk kembali.</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" disabled={databaseAction !== null} onClick={handleRestoreDatabase} className="rounded-lg bg-rose-800 px-3 py-2 font-bold text-white disabled:opacity-50">
+                        {databaseAction === "restore" ? "Memulihkan…" : "Konfirmasi dan pulihkan"}
+                      </button>
+                      <button type="button" disabled={databaseAction !== null} onClick={() => setRestorePreview(null)} className="rounded-lg border border-amber-700 px-3 py-2 font-semibold">Batal</button>
+                    </div>
+                  </section>
+                )}
               </form>
             </div>
           </div>

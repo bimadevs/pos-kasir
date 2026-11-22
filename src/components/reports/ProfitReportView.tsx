@@ -11,10 +11,6 @@ import {
 import { useTerminal } from "../../context/TerminalContext";
 import { ipc } from "../../services/ipc";
 import type { ProfitReport } from "../../types/domain";
-import {
-  buildProfitReportWorkbook,
-  saveWorkbookAsFile,
-} from "../../utils/excelService";
 import { formatRupiah, todayLocalIsoDate } from "../../utils/posCalculator";
 import { ReportThermalModal } from "./ReportThermalModal";
 
@@ -171,6 +167,7 @@ export const ProfitReportView: React.FC = () => {
     if (!report) return;
     try {
       const storeName = terminalStatus?.store_name || "Mudita Mart";
+      const { buildProfitReportWorkbook, saveWorkbookAsFile } = await import("../../utils/excelService");
       const wb = buildProfitReportWorkbook(report, storeName);
       await saveWorkbookAsFile(
         wb,

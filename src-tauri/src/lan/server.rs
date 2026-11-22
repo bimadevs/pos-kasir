@@ -18,10 +18,12 @@ use crate::models::{
 use crate::services::core_service::CoreService;
 use crate::services::permissions::{Permission, require_permission};
 use axum::{
-    extract::{Path, Query, State},
-    http::HeaderMap,
-    routing::{delete, get, post, put},
     Json, Router,
+    extract::{Path, Query, Request, State},
+    http::HeaderMap,
+    middleware::{Next, from_fn_with_state},
+    response::Response,
+    routing::{delete, get, post, put},
 };
 use axum_server::tls_rustls::{RustlsConfig, from_tcp_rustls};
 use serde::{Deserialize, Serialize};
@@ -120,6 +122,7 @@ pub fn build_lan_router(state: LanServerState) -> Router {
         )
         .route("/api/v1/audit-logs", get(handle_list_audit_logs))
         .route("/api/v1/sales", post(handle_create_sale))
+        .route("/api/v2/sales", post(handle_create_sale))
         .route("/api/v1/sales/today", get(handle_list_today_sales))
         .route("/api/v1/sales/{id}/receipt", get(handle_get_sale_receipt))
         .route("/api/v1/sales/{id}/void", post(handle_void_sale))
@@ -172,7 +175,17 @@ pub fn build_lan_router(state: LanServerState) -> Router {
             get(handle_get_product_price_tiers).put(handle_set_product_price_tiers),
         )
         .layer(axum::extract::DefaultBodyLimit::max(25 * 1024 * 1024))
+        .layer(from_fn_with_state(state.core.clone(), during_operation))
         .with_state(state)
+}
+
+async fn during_operation(
+    State(core): State<Arc<CoreService>>,
+    request: Request,
+    next: Next,
+) -> AppResult<Response> {
+    let _operation = core.begin_operation()?;
+    Ok(next.run(request).await)
 }
 
 pub async fn spawn_lan_server(
@@ -415,9 +428,10 @@ async fn handle_void_sale(
     Path(id): Path<String>,
     Json(body): Json<VoidSaleBody>,
 ) -> AppResult<Json<SaleWithItems>> {
-    let (user, _) = authenticate_request(&state.core, &headers)?;
+    let (user, terminal_name) = authenticate_request(&state.core, &headers)?;
     let voided = state.core.void_sale(
         &user,
+        &terminal_name,
         &VoidSaleRequest {
             sale_id: id,
             admin_pin: body.admin_pin,

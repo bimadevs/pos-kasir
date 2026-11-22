@@ -16,10 +16,6 @@ import {
 } from "lucide-react";
 import { ipc } from "../../services/ipc";
 import type { OpnameSessionDetail } from "../../types/domain";
-import {
-  buildOpnameReportWorkbook,
-  saveWorkbookAsFile,
-} from "../../utils/excelService";
 import { formatDateTimeId, formatRupiah } from "../../utils/posCalculator";
 import { playErrorBeep, playScanSuccessBeep } from "../../utils/sound";
 
@@ -266,6 +262,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
   const handleExportExcel = async () => {
     if (!detail) return;
     try {
+      const { buildOpnameReportWorkbook, saveWorkbookAsFile } = await import("../../utils/excelService");
       const wb = buildOpnameReportWorkbook(detail.session, detail.items);
       const cleanName = detail.session.session_name.replace(/[^a-zA-Z0-9_-]/g, "_");
       await saveWorkbookAsFile(

@@ -179,6 +179,18 @@ CREATE TABLE IF NOT EXISTS cash_movements (
 
 CREATE INDEX IF NOT EXISTS idx_cash_movements_shift ON cash_movements(shift_id);
 
+-- Identitas database untuk mendeteksi percobaan pembayaran dari sebelum restore.
+CREATE TABLE IF NOT EXISTS checkout_state (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    generation TEXT NOT NULL
+);
+INSERT OR IGNORE INTO checkout_state (id, generation) VALUES (1, 'initial');
+
+CREATE TABLE IF NOT EXISTS cash_movement_voids (
+    sale_id TEXT PRIMARY KEY NOT NULL REFERENCES sales(id),
+    cash_movement_id TEXT UNIQUE NOT NULL REFERENCES cash_movements(id)
+);
+
 -- 10. Sesi Audit Stok Opname Fisik Massal (Stock Opname Session)
 CREATE TABLE IF NOT EXISTS stock_opname_sessions (
     id TEXT PRIMARY KEY,

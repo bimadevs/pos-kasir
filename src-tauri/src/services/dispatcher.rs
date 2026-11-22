@@ -4,18 +4,18 @@ use crate::error::{AppError, AppResult};
 use crate::lan::client::RemoteHttpClient;
 use crate::lan::{server::spawn_lan_server, tls::LanTlsIdentity};
 use crate::models::{
-    ApproveStockAdjustmentRequest, AuditLog, AuthSession, CashMovement, CashMovementRequest,
-    CashierShift, CloseShiftRequest, CommitOpnameSessionRequest, CreateHeldBillRequest,
-    CreateOpnameSessionRequest, CreateSaleRequest, CreateStockAdjustmentRequest, CsvImportResult,
-    FinancialReport, HealthCheckResponse, HeldBill, ImportProductsResult, LoginRequest,
-    OpenShiftRequest, OpnameSessionDetail, Product, ProductFilter, ProductImportRow,
-    ProductPriceTier, ProfitReport, RecalledHeldBill, ReceiptData, RecordOpnameScanRequest,
-    RejectStockAdjustmentRequest, SaleWithItems, SalesReport, SalesReportFilter,
-    SetPriceTiersRequest, SetupClientRequest, SetupServerRequest, ShiftReportData, StockAdjustment,
-    StockAdjustmentRequest, StockAdjustmentResult, StockOpnameItem, StockOpnameSession, StockReport,
-    StoreSettings, TerminalStatus,
-    UpdateOpnameItemQtyRequest, UpdateStoreSettingsRequest, UpsertProductRequest, UpsertUserRequest,
-    User, VoidSaleRequest,
+    ApproveStockAdjustmentRequest, AuditLog, AuthSession, BackupPreview, CashMovement,
+    CashMovementRequest, CashierShift, CloseShiftRequest, CommitOpnameSessionRequest,
+    CreateHeldBillRequest, CreateOpnameSessionRequest, CreateSaleRequest,
+    CreateStockAdjustmentRequest, CsvImportResult, FinancialReport, HealthCheckResponse, HeldBill,
+    ImportProductsResult, LoginRequest, OpenShiftRequest, OpnameSessionDetail, Product,
+    ProductFilter, ProductImportRow, ProductPriceTier, ProfitReport, RecalledHeldBill, ReceiptData,
+    RecordOpnameScanRequest, RejectStockAdjustmentRequest, SaleWithItems, SalesReport,
+    SalesReportFilter, SetPriceTiersRequest, SetupClientRequest, SetupServerRequest,
+    ShiftReportData, StockAdjustment, StockAdjustmentRequest, StockAdjustmentResult,
+    StockOpnameItem, StockOpnameSession, StockReport, StoreSettings, TerminalStatus,
+    UpdateOpnameItemQtyRequest, UpdateStoreSettingsRequest, UpsertProductRequest,
+    UpsertUserRequest, User, VoidSaleRequest,
 };
 use crate::services::auth_service::{now_unix_ts, SESSION_TTL_SECONDS};
 use crate::services::core_service::CoreService;
@@ -197,7 +197,7 @@ impl BackendDispatcher {
         Ok(new_client)
     }
 
-    fn require_local_session(&self) -> AppResult<AuthSession> {
+    fn read_local_session(&self) -> AppResult<AuthSession> {
         let entry = {
             let guard = self
                 .active_session
@@ -249,12 +249,21 @@ impl BackendDispatcher {
         Ok(session)
     }
 
+    fn require_local_session(
+        &self,
+    ) -> AppResult<(tokio::sync::RwLockReadGuard<'_, ()>, AuthSession)> {
+        let operation = self.core.begin_operation()?;
+        Ok((operation, self.read_local_session()?))
+    }
+
     pub fn get_active_session(&self) -> Option<AuthSession> {
-        self.require_local_session().ok()
+        self.require_local_session()
+            .ok()
+            .map(|(_, session)| session)
     }
 
     pub async fn resolve_active_session(&self) -> Option<AuthSession> {
-        let sess = self.require_local_session().ok()?;
+        let (_operation, sess) = self.require_local_session().ok()?;
         let cfg = self.get_config();
         if cfg.terminal_mode == TerminalMode::CLIENT {
             let client = self.remote_client(&cfg).ok()?;
@@ -296,6 +305,7 @@ impl BackendDispatcher {
 
         match cfg.terminal_mode {
             TerminalMode::UNCONFIGURED => Ok(TerminalStatus {
+                restore_generation: None,
                 config: cfg,
                 local_lan_ips,
                 lan_connected: false,
@@ -319,6 +329,7 @@ impl BackendDispatcher {
                             .map(|identity| identity.certificate)
                             .unwrap_or_default();
                         Ok(TerminalStatus {
+                            restore_generation: Some(self.core.checkout_generation()?),
                             config: cfg,
                             local_lan_ips,
                             lan_connected: bind_err.is_none(),
@@ -327,6 +338,7 @@ impl BackendDispatcher {
                         })
                     }
                     Err(e) => Ok(TerminalStatus {
+                        restore_generation: None,
                         config: cfg,
                         local_lan_ips,
                         lan_connected: false,
@@ -342,6 +354,7 @@ impl BackendDispatcher {
                 };
                 match health {
                     Ok(health) => Ok(TerminalStatus {
+                        restore_generation: health.restore_generation,
                         config: cfg,
                         local_lan_ips,
                         lan_connected: true,
@@ -349,6 +362,7 @@ impl BackendDispatcher {
                         server_error: None,
                     }),
                     Err(e) => Ok(TerminalStatus {
+                        restore_generation: None,
                         config: cfg,
                         local_lan_ips,
                         lan_connected: false,
@@ -445,6 +459,7 @@ impl BackendDispatcher {
     // ========================================================================
 
     pub async fn login(&self, req: &LoginRequest) -> AppResult<AuthSession> {
+        let _operation = self.core.begin_operation()?;
         let cfg = self.get_config();
         let session = match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.login(req)?,
@@ -460,6 +475,7 @@ impl BackendDispatcher {
     }
 
     pub async fn logout(&self) -> AppResult<()> {
+        let _operation = self.core.begin_operation()?;
         let current = self
             .active_session
             .read()
@@ -484,7 +500,7 @@ impl BackendDispatcher {
     }
 
     pub async fn list_products(&self, filter: &ProductFilter) -> AppResult<Vec<Product>> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.list_products(&sess.user, filter),
@@ -500,7 +516,7 @@ impl BackendDispatcher {
     }
 
     pub async fn find_product_by_code(&self, code: &str) -> AppResult<Product> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.find_product_by_code(&sess.user, code),
@@ -516,7 +532,7 @@ impl BackendDispatcher {
     }
 
     pub async fn upsert_product(&self, req: &UpsertProductRequest) -> AppResult<Product> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => {
@@ -535,7 +551,7 @@ impl BackendDispatcher {
     }
 
     pub async fn deactivate_product(&self, product_id: &str) -> AppResult<()> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.deactivate_product(&sess.user, product_id),
@@ -551,7 +567,7 @@ impl BackendDispatcher {
     }
 
     pub async fn export_products_csv(&self) -> AppResult<String> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.export_products_csv(&sess.user),
@@ -567,7 +583,7 @@ impl BackendDispatcher {
     }
 
     pub async fn import_products_csv(&self, csv_content: &str) -> AppResult<CsvImportResult> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => {
@@ -585,8 +601,11 @@ impl BackendDispatcher {
         }
     }
 
-    pub async fn import_products(&self, rows: Vec<ProductImportRow>) -> AppResult<ImportProductsResult> {
-        let sess = self.require_local_session()?;
+    pub async fn import_products(
+        &self,
+        rows: Vec<ProductImportRow>,
+    ) -> AppResult<ImportProductsResult> {
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => {
@@ -608,7 +627,7 @@ impl BackendDispatcher {
         &self,
         req: &CreateStockAdjustmentRequest,
     ) -> AppResult<StockAdjustmentResult> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => {
@@ -630,7 +649,7 @@ impl BackendDispatcher {
         &self,
         status_filter: Option<&str>,
     ) -> AppResult<Vec<StockAdjustmentRequest>> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.list_stock_adjustment_requests(&sess.user, status_filter),
@@ -649,7 +668,7 @@ impl BackendDispatcher {
         &self,
         req: &ApproveStockAdjustmentRequest,
     ) -> AppResult<StockAdjustment> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => {
@@ -671,7 +690,7 @@ impl BackendDispatcher {
         &self,
         req: &RejectStockAdjustmentRequest,
     ) -> AppResult<()> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.reject_stock_adjustment_request(&sess.user, req),
@@ -691,7 +710,7 @@ impl BackendDispatcher {
         entity_name: Option<&str>,
         limit: Option<i64>,
     ) -> AppResult<Vec<AuditLog>> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.list_audit_logs(&sess.user, entity_name, limit),
@@ -710,7 +729,7 @@ impl BackendDispatcher {
         &self,
         product_id: Option<&str>,
     ) -> AppResult<Vec<StockAdjustment>> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.list_stock_adjustments(&sess.user, product_id),
@@ -726,7 +745,7 @@ impl BackendDispatcher {
     }
 
     pub async fn create_sale(&self, req: &CreateSaleRequest) -> AppResult<ReceiptData> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.create_sale(&sess.user, &cfg.terminal_name, req),
@@ -742,7 +761,7 @@ impl BackendDispatcher {
     }
 
     pub async fn list_today_sales(&self) -> AppResult<Vec<SaleWithItems>> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.list_today_sales(&sess.user),
@@ -762,7 +781,7 @@ impl BackendDispatcher {
         sale_id: &str,
         is_reprint: bool,
     ) -> AppResult<ReceiptData> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_sale_receipt(&sess.user, sale_id, is_reprint),
@@ -778,10 +797,10 @@ impl BackendDispatcher {
     }
 
     pub async fn void_sale(&self, req: &VoidSaleRequest) -> AppResult<SaleWithItems> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
-            TerminalMode::SERVER => self.core.void_sale(&sess.user, req),
+            TerminalMode::SERVER => self.core.void_sale(&sess.user, &cfg.terminal_name, req),
             TerminalMode::CLIENT => {
                 self.remote_client(&cfg)?
                     .void_sale(&sess.session_token, req)
@@ -794,7 +813,7 @@ impl BackendDispatcher {
     }
 
     pub async fn create_held_bill(&self, req: &CreateHeldBillRequest) -> AppResult<HeldBill> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => {
@@ -813,7 +832,7 @@ impl BackendDispatcher {
     }
 
     pub async fn list_held_bills(&self) -> AppResult<Vec<HeldBill>> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.list_held_bills(),
@@ -829,7 +848,7 @@ impl BackendDispatcher {
     }
 
     pub async fn consume_held_bill(&self, held_bill_id: &str) -> AppResult<RecalledHeldBill> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => {
@@ -847,7 +866,7 @@ impl BackendDispatcher {
     }
 
     pub async fn delete_held_bill(&self, held_bill_id: &str) -> AppResult<()> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.delete_held_bill(held_bill_id),
@@ -863,7 +882,7 @@ impl BackendDispatcher {
     }
 
     pub async fn get_sales_report(&self, filter: &SalesReportFilter) -> AppResult<SalesReport> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_sales_report(&sess.user, filter),
@@ -882,7 +901,7 @@ impl BackendDispatcher {
         &self,
         filter: &SalesReportFilter,
     ) -> AppResult<FinancialReport> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_financial_report(&sess.user, filter),
@@ -898,7 +917,7 @@ impl BackendDispatcher {
     }
 
     pub async fn get_profit_report(&self, filter: &SalesReportFilter) -> AppResult<ProfitReport> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_profit_report(&sess.user, filter),
@@ -918,7 +937,7 @@ impl BackendDispatcher {
         category: Option<&str>,
         search: Option<&str>,
     ) -> AppResult<StockReport> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_stock_report(&sess.user, category, search),
@@ -934,7 +953,7 @@ impl BackendDispatcher {
     }
 
     pub async fn export_sales_report_csv(&self, filter: &SalesReportFilter) -> AppResult<String> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.export_sales_report_csv(&sess.user, filter),
@@ -950,7 +969,7 @@ impl BackendDispatcher {
     }
 
     pub async fn list_users(&self) -> AppResult<Vec<User>> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.list_users(&sess.user),
@@ -966,7 +985,7 @@ impl BackendDispatcher {
     }
 
     pub async fn upsert_user(&self, req: &UpsertUserRequest) -> AppResult<User> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.upsert_user(&sess.user, req),
@@ -982,7 +1001,7 @@ impl BackendDispatcher {
     }
 
     pub async fn get_store_settings(&self) -> AppResult<StoreSettings> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_store_settings(),
@@ -1001,7 +1020,7 @@ impl BackendDispatcher {
         &self,
         req: &UpdateStoreSettingsRequest,
     ) -> AppResult<StoreSettings> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => {
@@ -1025,7 +1044,7 @@ impl BackendDispatcher {
     }
 
     pub fn backup_database(&self, target_path: &Path) -> AppResult<String> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         if !self.is_server_mode() {
             return Err(AppError::Validation(
                 "Backup database hanya dapat dijalankan langsung dari Server Terminal.".to_string(),
@@ -1035,8 +1054,20 @@ impl BackendDispatcher {
             .backup_database(&sess.user, &self.app_data_dir.join(target_path))
     }
 
-    pub fn restore_database(&self, source_path: &Path) -> AppResult<()> {
-        let sess = self.require_local_session()?;
+    pub fn preview_backup(&self, source_path: &Path) -> AppResult<BackupPreview> {
+        let (_operation, sess) = self.require_local_session()?;
+        if !self.is_server_mode() {
+            return Err(AppError::Validation(
+                "Tinjau cadangan langsung dari Server Terminal.".into(),
+            ));
+        }
+        self.core
+            .preview_backup(&sess.user, &self.app_data_dir.join(source_path))
+    }
+
+    pub fn restore_database(&self, source_path: &Path, reviewed: &BackupPreview) -> AppResult<()> {
+        let _maintenance = self.core.begin_maintenance()?;
+        let sess = self.read_local_session()?;
         if !self.is_server_mode() {
             return Err(AppError::Validation(
                 "Restore database hanya dapat dijalankan langsung dari Server Terminal."
@@ -1044,14 +1075,14 @@ impl BackendDispatcher {
             ));
         }
         self.core
-            .restore_database(&sess.user, &self.app_data_dir.join(source_path))?;
+            .restore_database(&sess.user, &self.app_data_dir.join(source_path), reviewed)?;
         self.clear_local_session();
         Ok(())
     }
 
     // --- Shift Kasir & Rekap Kas Laci ---
     pub async fn open_shift(&self, req: &OpenShiftRequest) -> AppResult<CashierShift> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => {
@@ -1069,7 +1100,7 @@ impl BackendDispatcher {
     }
 
     pub async fn get_active_shift(&self) -> AppResult<Option<CashierShift>> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_active_shift(&sess.user, &cfg.terminal_name),
@@ -1085,7 +1116,7 @@ impl BackendDispatcher {
     }
 
     pub async fn record_cash_movement(&self, req: &CashMovementRequest) -> AppResult<CashMovement> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.record_cash_movement(&sess.user, req),
@@ -1101,7 +1132,7 @@ impl BackendDispatcher {
     }
 
     pub async fn get_shift_x_report(&self, shift_id: &str) -> AppResult<ShiftReportData> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_shift_x_report(shift_id),
@@ -1117,7 +1148,7 @@ impl BackendDispatcher {
     }
 
     pub async fn close_shift(&self, req: &CloseShiftRequest) -> AppResult<CashierShift> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.close_shift(&sess.user, req),
@@ -1137,7 +1168,7 @@ impl BackendDispatcher {
         start_date: Option<&str>,
         end_date: Option<&str>,
     ) -> AppResult<Vec<CashierShift>> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.list_shifts(start_date, end_date),
@@ -1157,7 +1188,7 @@ impl BackendDispatcher {
         &self,
         req: &CreateOpnameSessionRequest,
     ) -> AppResult<StockOpnameSession> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.create_opname_session(&sess.user, req),
@@ -1176,7 +1207,7 @@ impl BackendDispatcher {
         &self,
         status: Option<&str>,
     ) -> AppResult<Vec<StockOpnameSession>> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         require_permission(&sess.user, Permission::ViewStockReport)?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
@@ -1196,7 +1227,7 @@ impl BackendDispatcher {
         &self,
         session_id: &str,
     ) -> AppResult<OpnameSessionDetail> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         require_permission(&sess.user, Permission::ViewStockReport)?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
@@ -1216,7 +1247,7 @@ impl BackendDispatcher {
         &self,
         req: &RecordOpnameScanRequest,
     ) -> AppResult<StockOpnameItem> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.record_opname_scan(&sess.user, req),
@@ -1235,7 +1266,7 @@ impl BackendDispatcher {
         &self,
         req: &UpdateOpnameItemQtyRequest,
     ) -> AppResult<StockOpnameItem> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.update_opname_item_qty(&sess.user, req),
@@ -1254,7 +1285,7 @@ impl BackendDispatcher {
         &self,
         req: &CommitOpnameSessionRequest,
     ) -> AppResult<StockOpnameSession> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.commit_opname_session(&sess.user, req),
@@ -1274,7 +1305,7 @@ impl BackendDispatcher {
         session_id: &str,
         reason: &str,
     ) -> AppResult<StockOpnameSession> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => {
@@ -1296,7 +1327,7 @@ impl BackendDispatcher {
         &self,
         product_id: &str,
     ) -> AppResult<Vec<ProductPriceTier>> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.get_product_price_tiers(product_id),
@@ -1315,7 +1346,7 @@ impl BackendDispatcher {
         &self,
         req: &SetPriceTiersRequest,
     ) -> AppResult<Vec<ProductPriceTier>> {
-        let sess = self.require_local_session()?;
+        let (_operation, sess) = self.require_local_session()?;
         let cfg = self.get_config();
         match cfg.terminal_mode {
             TerminalMode::SERVER => self.core.set_product_price_tiers(&sess.user, req),
@@ -1542,12 +1573,29 @@ mod tests {
         // 9. Cashier menyelesaikan pembayaran tunai (Sale) dari Client Terminal
         let request = CreateSaleRequest {
             payment_id: uuid::Uuid::new_v4(),
+            restore_generation: None,
+            expected_total: Some(10_500),
             items: vec![SaleItemInput {
                 product_id: aqua.id.clone(),
                 quantity: 3,
             }],
             cash_received: 20_000,
         };
+        let stale_price = CreateSaleRequest {
+            expected_total: Some(10_000),
+            ..request.clone()
+        };
+        assert_eq!(
+            client_dispatcher.create_sale(&stale_price).await,
+            Err(AppError::PriceChanged(10_500))
+        );
+        assert!(
+            client_dispatcher
+                .list_today_sales()
+                .await
+                .unwrap()
+                .is_empty()
+        );
         let receipt = client_dispatcher.create_sale(&request).await.unwrap();
         assert_eq!(receipt.items[0].cost_price_snapshot, 0);
         assert_eq!(
@@ -1616,5 +1664,73 @@ mod tests {
             .await
             .expect("Sesi lokal Client harus pulih otomatis dari local_session.json");
         assert_eq!(restored_client_sess.user.username, "kasir1");
+
+        // Maintenance closes both ingress paths before restore can replace the database.
+        {
+            let _maintenance = server_dispatcher.core.begin_maintenance().unwrap();
+            assert!(matches!(
+                server_dispatcher.list_today_sales().await,
+                Err(AppError::Maintenance)
+            ));
+            assert!(matches!(
+                client_dispatcher.list_today_sales().await,
+                Err(AppError::Maintenance)
+            ));
+        }
+
+        // Five connections compete for the last available stock.
+        client_dispatcher
+            .open_shift(&OpenShiftRequest {
+                opening_float: 100_000,
+                terminal_name: None,
+                notes: None,
+            })
+            .await
+            .unwrap();
+        let stock = client_dispatcher
+            .find_product_by_code(aqua.barcode.as_deref().unwrap())
+            .await
+            .unwrap()
+            .stock;
+        let mut checkouts = tokio::task::JoinSet::new();
+        for _ in 0..5 {
+            let client = RemoteHttpClient::new(
+                &cfg.client_target_ip,
+                cfg.client_target_port,
+                &cfg.pairing_code,
+                &cfg.terminal_name,
+                &cfg.lan_certificate,
+            )
+            .unwrap();
+            let token = cashier_sess.session_token.clone();
+            let request = CreateSaleRequest {
+                payment_id: uuid::Uuid::new_v4(),
+                restore_generation: None,
+                expected_total: Some(stock * 3_500),
+                cash_received: stock * 3_500,
+                items: vec![SaleItemInput {
+                    product_id: aqua.id.clone(),
+                    quantity: stock,
+                }],
+            };
+            checkouts.spawn(async move { client.create_sale(&token, &request).await });
+        }
+        let mut completed = 0;
+        while let Some(result) = checkouts.join_next().await {
+            match result.unwrap() {
+                Ok(_) => completed += 1,
+                Err(AppError::Conflict(message)) => assert!(message.contains("tidak mencukupi")),
+                Err(err) => panic!("Unexpected checkout error: {err}"),
+            }
+        }
+        assert_eq!(completed, 1);
+        assert_eq!(
+            client_dispatcher
+                .find_product_by_code(aqua.barcode.as_deref().unwrap())
+                .await
+                .unwrap()
+                .stock,
+            0
+        );
     }
 }

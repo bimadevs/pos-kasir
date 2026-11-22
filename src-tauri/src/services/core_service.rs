@@ -2,20 +2,20 @@ use crate::db::Database;
 use crate::error::{AppError, AppResult};
 use crate::services::permissions::{require_permission, role_has, Permission};
 use crate::models::{
-    calculate_effective_unit_price, calculate_line_item_with_tiers, calculate_unit_discount,
-    AdjustmentType, ApproveStockAdjustmentRequest, AuditLog, AuthSession, CashMovement,
-    CashMovementRequest, CashierShift, CategoryProfitRow, CloseShiftRequest,
-    CommitOpnameSessionRequest, CreateHeldBillRequest, CreateOpnameSessionRequest, CreateSaleRequest,
-    CreateStockAdjustmentRequest, DailyFinancialSummary, DiscountType, FinancialReport,
-    HealthCheckResponse, HeldBill, HeldBillItemDetail, LoginRequest, LowStockProductRow,
-    OpnameSessionDetail, OpenShiftRequest, Product, ProductFilter, ProductPriceTier, ProfitReport,
-    RecalledHeldBill, ReceiptData, RecordOpnameScanRequest, RejectStockAdjustmentRequest, Sale,
-    SaleLineItem, SaleStatus, SaleWithItems, SalesReport, SalesReportFilter, SetPriceTiersRequest,
-    SetupServerRequest, ShiftReportData, StockAdjustment, StockAdjustmentRequest,
-    StockAdjustmentResult, StockMovementSummary, StockOpnameItem, StockOpnameSession, StockReport,
-    StockValuationItem, StoreSettings, TopProductRow, UpdateOpnameItemQtyRequest,
-    UpdateStoreSettingsRequest, UpsertProductRequest, UpsertUserRequest, User, UserRole,
-    VoidSaleRequest,
+    AdjustmentType, ApproveStockAdjustmentRequest, AuditLog, AuthSession, BackupPreview,
+    CashMovement, CashMovementRequest, CashierShift, CategoryProfitRow, CloseShiftRequest,
+    CommitOpnameSessionRequest, CreateHeldBillRequest, CreateOpnameSessionRequest,
+    CreateSaleRequest, CreateStockAdjustmentRequest, DailyFinancialSummary, DiscountType,
+    FinancialReport, HealthCheckResponse, HeldBill, HeldBillItemDetail, LoginRequest,
+    LowStockProductRow, OpenShiftRequest, OpnameSessionDetail, Product, ProductFilter,
+    ProductPriceTier, ProfitReport, RecalledHeldBill, ReceiptData, RecordOpnameScanRequest,
+    RejectStockAdjustmentRequest, Sale, SaleLineItem, SaleStatus, SaleWithItems, SalesReport,
+    SalesReportFilter, SetPriceTiersRequest, SetupServerRequest, ShiftReportData, StockAdjustment,
+    StockAdjustmentRequest, StockAdjustmentResult, StockMovementSummary, StockOpnameItem,
+    StockOpnameSession, StockReport, StockValuationItem, StoreSettings, TopProductRow,
+    UpdateOpnameItemQtyRequest, UpdateStoreSettingsRequest, UpsertProductRequest,
+    UpsertUserRequest, User, UserRole, VoidSaleRequest, calculate_effective_unit_price,
+    calculate_line_item_with_tiers, calculate_unit_discount,
 };
 use crate::services::auth_service::{
     generate_pairing_code, hash_secret, now_unix_ts, verify_secret, SessionStore,
@@ -30,6 +30,7 @@ use uuid::Uuid;
 pub struct CoreService {
     db: Arc<Database>,
     sessions: Arc<SessionStore>,
+    maintenance: tokio::sync::RwLock<()>,
 }
 
 impl CoreService {
@@ -37,7 +38,22 @@ impl CoreService {
         Self {
             db,
             sessions: Arc::new(SessionStore::new()),
+            maintenance: tokio::sync::RwLock::new(()),
         }
+    }
+
+    pub(crate) fn begin_operation(&self) -> AppResult<tokio::sync::RwLockReadGuard<'_, ()>> {
+        self.maintenance
+            .try_read()
+            .map_err(|_| AppError::Maintenance)
+    }
+
+    pub(crate) fn begin_maintenance(&self) -> AppResult<tokio::sync::RwLockWriteGuard<'_, ()>> {
+        self.maintenance.try_write().map_err(|_| {
+            AppError::Conflict(
+                "Masih ada operasi server yang berjalan. Coba pulihkan lagi beberapa saat.".into(),
+            )
+        })
     }
 
     pub(crate) fn db_lock(&self) -> AppResult<std::sync::MutexGuard<'_, Connection>> {
@@ -486,9 +502,23 @@ impl CoreService {
         }
     }
 
+    fn checkout_generation_conn(conn: &Connection) -> AppResult<String> {
+        Ok(conn.query_row(
+            "SELECT generation FROM checkout_state WHERE id = 1",
+            [],
+            |row| row.get(0),
+        )?)
+    }
+
+    pub fn checkout_generation(&self) -> AppResult<String> {
+        let conn = self.db.lock_conn()?;
+        Self::checkout_generation_conn(&conn)
+    }
+
     pub fn health_check(&self, server_terminal_name: &str) -> AppResult<HealthCheckResponse> {
         let settings = self.get_store_settings()?;
         Ok(HealthCheckResponse {
+            restore_generation: Some(self.checkout_generation()?),
             status: "OK".to_string(),
             store_name: settings.store_name,
             server_terminal_name: server_terminal_name.to_string(),
@@ -1998,6 +2028,14 @@ impl CoreService {
             return Ok(receipt);
         }
 
+        if req.restore_generation.as_deref().unwrap_or("initial")
+            != Self::checkout_generation_conn(&tx)?
+        {
+            return Err(AppError::PaymentBeforeRestore(
+                "Pembayaran ini belum ditemukan setelah pemulihan database. Cocokkan ID pembayaran dan kas dengan Admin sebelum melanjutkan.".into()
+            ));
+        }
+
         let active_shift_id = Self::active_shift_conn(&tx, actor, terminal_name)?.map(|s| s.id);
 
         if actor.role == UserRole::CASHIER && active_shift_id.is_none() {
@@ -2130,6 +2168,12 @@ impl CoreService {
         }
 
         let total_amount = subtotal - discount_total;
+        let expected_total = req.expected_total.ok_or_else(|| {
+            AppError::Validation("Perbarui semua terminal sebelum mencatat pembayaran baru.".into())
+        })?;
+        if expected_total != total_amount {
+            return Err(AppError::PriceChanged(total_amount));
+        }
         if req.cash_received < total_amount {
             return Err(AppError::Validation(format!(
                 "Nominal tunai kurang (Total: Rp {total_amount}, Diterima: Rp {}).",
@@ -2413,7 +2457,12 @@ impl CoreService {
     }
 
     /// Algoritma 5.2 SYSTEM-DESIGN: Pembatalan transaksi (`Void`) hari ini dengan verifikasi PIN Admin.
-    pub fn void_sale(&self, actor: &User, req: &VoidSaleRequest) -> AppResult<SaleWithItems> {
+    pub fn void_sale(
+        &self,
+        actor: &User,
+        terminal_name: &str,
+        req: &VoidSaleRequest,
+    ) -> AppResult<SaleWithItems> {
         require_permission(actor, Permission::AccessPos)?;
         let reason = req.void_reason.trim();
         if reason.is_empty() {
@@ -2430,16 +2479,12 @@ impl CoreService {
 
         let admin_user = Self::find_admin_by_pin_conn(&tx, &req.admin_pin)?;
 
-        let (status_str, transaction_date, total_amount, shift_id): (
-            String,
-            String,
-            i64,
-            Option<String>,
-        ) = tx
+        let (status_str, transaction_date, total_amount, shift_id, receipt_number):
+            (String, String, i64, Option<String>, String) = tx
             .query_row(
-                "SELECT status, transaction_date, total_amount, shift_id FROM sales WHERE id = ?1",
+                "SELECT status, transaction_date, total_amount, shift_id, receipt_number FROM sales WHERE id = ?1",
                 params![req.sale_id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
             )
             .map_err(|_| AppError::NotFound("Transaksi tidak ditemukan.".to_string()))?;
 
@@ -2453,6 +2498,38 @@ impl CoreService {
             return Err(AppError::Validation(
                 "Hanya transaksi pada hari ini yang dapat dibatalkan (Void).".to_string(),
             ));
+        }
+
+        if let Some(id) = &shift_id {
+            let original_shift = Self::get_shift_by_id_conn(&tx, id)?;
+            if original_shift.status == "OPEN" && original_shift.terminal_name != terminal_name {
+                return Err(AppError::Conflict(format!(
+                    "Lakukan Void dari terminal {} selama shift asal masih aktif.",
+                    original_shift.terminal_name
+                )));
+            }
+            if original_shift.status == "OPEN" && total_amount > 0 {
+                Self::require_drawer_cash(&tx, &original_shift, total_amount)?;
+            }
+            if original_shift.status == "CLOSED" && total_amount > 0 {
+                let refund_shift = Self::active_shift_conn(&tx, actor, terminal_name)?
+                    .ok_or_else(|| AppError::Conflict(
+                        "Shift asal sudah ditutup. Buka shift di terminal ini untuk mencatat pengembalian tunai.".into()
+                    ))?;
+                let reason = format!("Pengembalian {receipt_number} • {reason}");
+                let movement = Self::record_cash_movement_conn(
+                    &tx,
+                    &refund_shift,
+                    "CASH_OUT",
+                    total_amount,
+                    &reason,
+                    &now,
+                )?;
+                tx.execute(
+                    "INSERT INTO cash_movement_voids (sale_id, cash_movement_id) VALUES (?1, ?2)",
+                    params![req.sale_id, movement.id],
+                )?;
+            }
         }
 
         let line_items: Vec<(String, i64)> = {
@@ -2957,6 +3034,29 @@ impl CoreService {
         })
     }
 
+    fn void_cash_allocation(
+        conn: &Connection,
+        start_date: &str,
+        end_date: &str,
+        cashier: Option<&str>,
+        terminal: Option<&str>,
+    ) -> AppResult<i64> {
+        // The original drawer received the sale. The active refund drawer paid it out.
+        Ok(conn.query_row(
+            "SELECT COALESCE(SUM(amount), 0) FROM (
+                SELECT sale.total_amount AS amount, sale.transaction_date AS day, sale.cashier_id, sale.terminal_name
+                FROM cash_movement_voids cv JOIN sales sale ON sale.id = cv.sale_id
+                UNION ALL
+                SELECT -cm.amount, substr(cm.created_at, 1, 10), shift.cashier_id, shift.terminal_name
+                FROM cash_movement_voids cv
+                JOIN cash_movements cm ON cm.id = cv.cash_movement_id
+                JOIN cashier_shifts shift ON shift.id = cm.shift_id
+             ) WHERE day BETWEEN ?1 AND ?2
+             AND (?3 IS NULL OR cashier_id = ?3) AND (?4 IS NULL OR terminal_name = ?4)",
+            params![start_date, end_date, cashier, terminal], |row| row.get(0),
+        )?)
+    }
+
     pub fn get_financial_report(
         &self,
         actor: &User,
@@ -3004,6 +3104,15 @@ impl CoreService {
             |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
         )?;
 
+        let cash_sales = cash_sales
+            + Self::void_cash_allocation(
+                &conn,
+                &start_date,
+                &end_date,
+                cashier_filter.as_deref(),
+                terminal_filter.as_deref(),
+            )?;
+
         // 2. Hitung Omzet Kotor, Diskon, dan Omzet Bersih dari sale_line_items
         let (gross_sales, total_discount, net_sales): (i64, i64, i64) = conn.query_row(
             "SELECT
@@ -3027,7 +3136,11 @@ impl CoreService {
             "SELECT
                 COALESCE(SUM(opening_float), 0),
                 COALESCE(SUM(cash_in_total), 0),
-                COALESCE(SUM(cash_out_total), 0),
+                COALESCE(SUM(cash_out_total - COALESCE((
+                    SELECT SUM(cm.amount) FROM cash_movements cm
+                    JOIN cash_movement_voids cmv ON cmv.cash_movement_id = cm.id
+                    WHERE cm.shift_id = cashier_shifts.id
+                ), 0)), 0),
                 COALESCE(SUM(CASE WHEN status = 'CLOSED' THEN cash_discrepancy ELSE 0 END), 0)
              FROM cashier_shifts
              WHERE substr(opened_at, 1, 10) >= ?1 AND substr(opened_at, 1, 10) <= ?2
@@ -3071,6 +3184,15 @@ impl CoreService {
                 |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )?;
 
+            let d_cash_sales = d_cash_sales
+                + Self::void_cash_allocation(
+                    &conn,
+                    &d,
+                    &d,
+                    cashier_filter.as_deref(),
+                    terminal_filter.as_deref(),
+                )?;
+
             let (d_gross, d_disc, d_net): (i64, i64, i64) = conn.query_row(
                 "SELECT
                     COALESCE(SUM(sli.selling_price_snapshot * sli.quantity), 0),
@@ -3089,7 +3211,11 @@ impl CoreService {
                 "SELECT
                     COALESCE(SUM(opening_float), 0),
                     COALESCE(SUM(cash_in_total), 0),
-                    COALESCE(SUM(cash_out_total), 0),
+                    COALESCE(SUM(cash_out_total - COALESCE((
+                    SELECT SUM(cm.amount) FROM cash_movements cm
+                    JOIN cash_movement_voids cmv ON cmv.cash_movement_id = cm.id
+                    WHERE cm.shift_id = cashier_shifts.id
+                ), 0)), 0),
                     COALESCE(SUM(CASE WHEN status = 'CLOSED' THEN cash_discrepancy ELSE 0 END), 0)
                  FROM cashier_shifts
                  WHERE substr(opened_at, 1, 10) = ?1
@@ -3456,8 +3582,74 @@ impl CoreService {
         Ok(())
     }
 
-    pub fn restore_database(&self, actor: &User, source_path: &Path) -> AppResult<()> {
+    fn latest_receipt(conn: &Connection) -> AppResult<Option<String>> {
+        Ok(conn
+            .query_row(
+                "SELECT receipt_number FROM sales ORDER BY rowid DESC LIMIT 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
+    pub fn preview_backup(&self, actor: &User, path: &Path) -> AppResult<BackupPreview> {
         require_permission(actor, Permission::ManageStoreSettings)?;
+        let path = path.canonicalize()?;
+        if self
+            .db
+            .db_path()
+            .is_some_and(|live| live.canonicalize().as_ref().is_ok_and(|live| live == &path))
+        {
+            return Err(AppError::Validation(
+                "Pilih file cadangan di luar database aktif.".into(),
+            ));
+        }
+        let metadata = std::fs::metadata(&path)?;
+        let modified_at_ms = metadata
+            .modified()?
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|_| AppError::Validation("Tanggal file cadangan tidak valid.".into()))?
+            .as_millis() as i64;
+        let source =
+            Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let backup_latest_receipt = Self::latest_receipt(&source).map_err(|_| {
+            AppError::Validation("File ini bukan cadangan Mudita Mart yang valid.".into())
+        })?;
+        let conn = self.db.lock_conn()?;
+        let active_latest_receipt = Self::latest_receipt(&conn)?;
+        Ok(BackupPreview {
+            path: path.to_string_lossy().into_owned(),
+            modified_at_ms,
+            size_bytes: metadata.len(),
+            backup_latest_receipt,
+            active_latest_receipt,
+        })
+    }
+
+    pub fn restore_database(
+        &self,
+        actor: &User,
+        source_path: &Path,
+        reviewed: &BackupPreview,
+    ) -> AppResult<()> {
+        if &self.preview_backup(actor, source_path)? != reviewed {
+            return Err(AppError::Conflict(
+                "Cadangan atau riwayat transaksi berubah. Tinjau ulang sebelum memulihkan.".into(),
+            ));
+        }
+        {
+            let conn = self.db.lock_conn()?;
+            let open_shift: bool = conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM cashier_shifts WHERE status = 'OPEN')",
+                [],
+                |row| row.get(0),
+            )?;
+            if open_shift {
+                return Err(AppError::Conflict(
+                    "Tutup semua shift aktif sebelum memulihkan database.".into(),
+                ));
+            }
+        }
         let source =
             Connection::open_with_flags(source_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         let initialized: bool = source
@@ -3492,14 +3684,28 @@ impl CoreService {
             [],
             |row| row.get(0),
         )?;
+        if Self::latest_receipt(&staged)? != reviewed.backup_latest_receipt {
+            return Err(AppError::Conflict(
+                "Isi file cadangan berubah. Tinjau ulang sebelum memulihkan.".into(),
+            ));
+        }
         if integrity != "ok" || has_invalid_references || !has_admin {
             return Err(AppError::Validation(
                 "Cadangan rusak atau tidak memiliki Admin aktif.".into(),
             ));
         }
         staged.execute("DELETE FROM user_sessions", [])?;
+        staged.execute(
+            "UPDATE checkout_state SET generation = ?1 WHERE id = 1",
+            [Uuid::new_v4().to_string()],
+        )?;
         staged.close().map_err(|(_, err)| err)?;
 
+        if &self.preview_backup(actor, source_path)? != reviewed {
+            return Err(AppError::Conflict(
+                "Cadangan berubah selama pemeriksaan. Tinjau ulang sebelum memulihkan.".into(),
+            ));
+        }
         let mut conn = self.db.lock_conn()?;
         if let Some(path) = self.db.db_path() {
             Self::write_database_snapshot(
@@ -3726,64 +3932,87 @@ impl CoreService {
             ));
         }
 
-        if norm_type == "CASH_OUT" {
-            let net_cash_sales: i64 = tx.query_row(
-                "SELECT COALESCE(SUM(total_amount), 0) FROM sales WHERE shift_id = ?1 AND status = 'COMPLETED'",
-                params![shift.id],
-                |r| r.get(0),
-            )?;
-            let cash_in: i64 = tx.query_row(
-                "SELECT COALESCE(SUM(amount), 0) FROM cash_movements WHERE shift_id = ?1 AND movement_type = 'CASH_IN'",
-                params![shift.id],
-                |r| r.get(0),
-            )?;
-            let cash_out: i64 = tx.query_row(
-                "SELECT COALESCE(SUM(amount), 0) FROM cash_movements WHERE shift_id = ?1 AND movement_type = 'CASH_OUT'",
-                params![shift.id],
-                |r| r.get(0),
-            )?;
+        let movement = Self::record_cash_movement_conn(
+            &tx,
+            &shift,
+            norm_type,
+            req.amount,
+            reason,
+            &Self::now_iso(),
+        )?;
+        tx.commit()?;
+        Ok(movement)
+    }
 
-            let current_cash = shift.opening_float + net_cash_sales + cash_in - cash_out;
-            if current_cash < req.amount {
-                return Err(AppError::Conflict(format!(
-                    "Saldo kas laci tidak mencukupi untuk pengeluaran kas (Tersedia: Rp {current_cash}, Diminta: Rp {}).",
-                    req.amount
-                )));
-            }
+    fn require_drawer_cash(conn: &Connection, shift: &CashierShift, amount: i64) -> AppResult<()> {
+        let net_cash_sales: i64 = conn.query_row(
+            "SELECT COALESCE(SUM(total_amount), 0) FROM sales WHERE shift_id = ?1 AND status = 'COMPLETED'",
+            params![shift.id],
+            |r| r.get(0),
+        )?;
+        let cash_in: i64 = conn.query_row(
+            "SELECT COALESCE(SUM(amount), 0) FROM cash_movements WHERE shift_id = ?1 AND movement_type = 'CASH_IN'",
+            params![shift.id],
+            |r| r.get(0),
+        )?;
+        let cash_out: i64 = conn.query_row(
+            "SELECT COALESCE(SUM(amount), 0) FROM cash_movements WHERE shift_id = ?1 AND movement_type = 'CASH_OUT'",
+            params![shift.id],
+            |r| r.get(0),
+        )?;
+
+        let current_cash = shift.opening_float + net_cash_sales + cash_in - cash_out;
+        if current_cash < amount {
+            return Err(AppError::Conflict(format!(
+                "Saldo kas laci tidak mencukupi untuk pengeluaran kas (Tersedia: Rp {current_cash}, Diminta: Rp {}).",
+                amount
+            )));
+        }
+        Ok(())
+    }
+
+    fn record_cash_movement_conn(
+        tx: &Connection,
+        shift: &CashierShift,
+        norm_type: &str,
+        amount: i64,
+        reason: &str,
+        now: &str,
+    ) -> AppResult<CashMovement> {
+        if norm_type == "CASH_OUT" {
+            Self::require_drawer_cash(tx, shift, amount)?;
         }
 
         let id = Uuid::new_v4().to_string();
-        let now = Self::now_iso();
 
         tx.execute(
             "INSERT INTO cash_movements (
                 id, shift_id, movement_type, amount, reason, created_at
              ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![id, shift.id, norm_type, req.amount, reason, now],
+            params![id, shift.id, norm_type, amount, reason, now],
         )?;
 
         if norm_type == "CASH_IN" {
             tx.execute(
                 "UPDATE cashier_shifts SET cash_in_total = cash_in_total + ?1, updated_at = ?2 WHERE id = ?3",
-                params![req.amount, now, shift.id],
+                params![amount, now, shift.id],
             )?;
         } else {
             tx.execute(
                 "UPDATE cashier_shifts SET cash_out_total = cash_out_total + ?1, updated_at = ?2 WHERE id = ?3",
-                params![req.amount, now, shift.id],
+                params![amount, now, shift.id],
             )?;
         }
 
         let movement = CashMovement {
             id,
-            shift_id: shift.id,
+            shift_id: shift.id.clone(),
             movement_type: norm_type.to_string(),
-            amount: req.amount,
+            amount,
             reason: reason.to_string(),
-            created_at: now,
+            created_at: now.to_string(),
         };
 
-        tx.commit()?;
         Ok(movement)
     }
 
@@ -4615,6 +4844,8 @@ mod tests {
                 "Kasir 1",
                 &CreateSaleRequest {
                     payment_id: uuid::Uuid::new_v4(),
+                    restore_generation: None,
+                    expected_total: Some(14_000),
                     items: vec![
                         SaleItemInput {
                             product_id: p1.id.clone(),
@@ -4649,6 +4880,8 @@ mod tests {
             "Kasir 1",
             &CreateSaleRequest {
                 payment_id: uuid::Uuid::new_v4(),
+                restore_generation: None,
+                expected_total: Some(7_000),
                 items: vec![
                     SaleItemInput {
                         product_id: p1.id.clone(),
@@ -4701,6 +4934,8 @@ mod tests {
                 "Kasir 1",
                 &CreateSaleRequest {
                     payment_id: uuid::Uuid::new_v4(),
+                    restore_generation: None,
+                    expected_total: Some(27_000),
                     items: vec![SaleItemInput {
                         product_id: prod.id.clone(),
                         quantity: 2,
@@ -4797,6 +5032,8 @@ mod tests {
                 "Kasir 2",
                 &CreateSaleRequest {
                     payment_id: uuid::Uuid::new_v4(),
+                    restore_generation: None,
+                    expected_total: Some(72_000),
                     items: vec![SaleItemInput {
                         product_id: prod.id.clone(),
                         quantity: 2,
@@ -4854,6 +5091,8 @@ mod tests {
                 "Kasir 1",
                 &CreateSaleRequest {
                     payment_id: uuid::Uuid::new_v4(),
+                    restore_generation: None,
+                    expected_total: Some(72_000),
                     items: vec![SaleItemInput {
                         product_id: prod.id.clone(),
                         quantity: 4,
@@ -4871,6 +5110,7 @@ mod tests {
         // 1. Gagal Void jika PIN Admin salah
         let wrong_pin = service.void_sale(
             &admin,
+            "Kasir 1",
             &VoidSaleRequest {
                 sale_id: receipt.sale.id.clone(),
                 admin_pin: "999999".to_string(),
@@ -4887,6 +5127,7 @@ mod tests {
         let voided = service
             .void_sale(
                 &admin,
+                "Kasir 1",
                 &VoidSaleRequest {
                     sale_id: receipt.sale.id.clone(),
                     admin_pin: "123456".to_string(),
@@ -5153,6 +5394,8 @@ mod tests {
             "Kasir 2",
             &CreateSaleRequest {
                 payment_id: uuid::Uuid::new_v4(),
+                restore_generation: None,
+                expected_total: Some(15_000),
                 items: vec![SaleItemInput {
                     product_id: prod.id.clone(),
                     quantity: 1,
@@ -5167,6 +5410,8 @@ mod tests {
                 "Kasir 1",
                 &CreateSaleRequest {
                     payment_id: uuid::Uuid::new_v4(),
+                    restore_generation: None,
+                    expected_total: Some(15_000),
                     items: vec![SaleItemInput {
                         product_id: prod.id.clone(),
                         quantity: 1,
@@ -5215,20 +5460,58 @@ mod tests {
         assert_eq!(closed_again.status, "CLOSED");
         assert_eq!(closed_again.actual_closing_cash, Some(70_000));
         let closed_report = service.get_shift_x_report(&shift.id).unwrap();
-        service
-            .void_sale(
+        let refund = VoidSaleRequest {
+            sale_id: sale_receipt.sale.id,
+            admin_pin: "123456".into(),
+            void_reason: "Barang dikembalikan setelah tutup shift".into(),
+        };
+        assert!(matches!(
+            service.void_sale(&cashier, "Kasir 1", &refund),
+            Err(AppError::Conflict(_))
+        ));
+        let refund_shift = service
+            .open_shift(
                 &cashier,
-                &VoidSaleRequest {
-                    sale_id: sale_receipt.sale.id,
-                    admin_pin: "123456".into(),
-                    void_reason: "Barang dikembalikan setelah tutup shift".into(),
+                "Kasir 2",
+                &OpenShiftRequest {
+                    opening_float: 20_000,
+                    terminal_name: None,
+                    notes: None,
                 },
             )
             .unwrap();
+        service.void_sale(&cashier, "Kasir 2", &refund).unwrap();
+        assert!(service.void_sale(&cashier, "Kasir 2", &refund).is_err());
+        let active_report = service.get_shift_x_report(&refund_shift.id).unwrap();
+        assert_eq!(active_report.expected_cash, 5_000);
+        assert_eq!(active_report.total_cash_out, 15_000);
+        assert!(
+            active_report.movements[0]
+                .reason
+                .contains(&sale_receipt.sale.receipt_number)
+        );
         assert_eq!(
             service.get_shift_x_report(&shift.id).unwrap(),
             closed_report
         );
+        let finances = service
+            .get_financial_report(&admin, &SalesReportFilter::default())
+            .unwrap();
+        assert_eq!(finances.cash_out_amount, 10_000);
+        assert_eq!(finances.net_cash_flow, 75_000);
+        for (terminal, net_cash_sales) in [("Kasir 1", 15_000), ("Kasir 2", -15_000)] {
+            let finances = service
+                .get_financial_report(
+                    &admin,
+                    &SalesReportFilter {
+                        terminal_name: Some(terminal.into()),
+                        ..SalesReportFilter::default()
+                    },
+                )
+                .unwrap();
+            assert_eq!(finances.cash_sales, net_cash_sales);
+            assert_eq!(finances.daily_summaries[0].cash_sales, net_cash_sales);
+        }
     }
 
     #[test]
@@ -5475,6 +5758,8 @@ mod tests {
                 "Kasir Server",
                 &CreateSaleRequest {
                     payment_id: uuid::Uuid::new_v4(),
+                    restore_generation: None,
+                    expected_total: Some(13_500),
                     items: vec![SaleItemInput {
                         product_id: prod.id.clone(),
                         quantity: 3,
@@ -5495,6 +5780,8 @@ mod tests {
                 "Kasir Server",
                 &CreateSaleRequest {
                     payment_id: uuid::Uuid::new_v4(),
+                    restore_generation: None,
+                    expected_total: Some(24_000),
                     items: vec![SaleItemInput {
                         product_id: prod.id.clone(),
                         quantity: 6,
@@ -5873,6 +6160,8 @@ mod tests {
                 "Terminal Server",
                 &CreateSaleRequest {
                     payment_id: uuid::Uuid::new_v4(),
+                    restore_generation: None,
+                    expected_total: Some(88_000),
                     items: vec![
                         SaleItemInput {
                             product_id: minyak.id.clone(),

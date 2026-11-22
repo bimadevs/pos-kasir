@@ -3,6 +3,26 @@
 Seluruh perubahan penting pada aplikasi **Mudita Mart** didokumentasikan di file ini.
 Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), dan proyek ini mematuhi disiplin **Semantic Versioning (`MAJOR.MINOR.PATCH`) Lockstep** di seluruh manifest (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`) serta tampilan UI (`src/version.ts`).
 
+## [2.1.0] - 2026-11-23
+
+### Added
+
+- Ringkasan kesiapan terminal dengan versi aplikasi, status LAN, uji printer tersimpan, dan waktu cadangan terakhir di Server Terminal.
+- Pratinjau cadangan menampilkan tanggal file dan struk terakhir sebelum Admin mengonfirmasi pemulihan.
+
+### Changed
+
+- Rilis Windows resmi memakai installer bertanda tangan dari tag yang sudah lolos pilot. Build internal tersedia sebagai artefak GitHub Actions.
+- Laporan dan halaman administrasi dimuat saat dibuka. Pustaka Excel dimuat saat impor atau ekspor.
+- Jadwalkan upgrade Server Terminal dan semua Client Terminal dalam satu periode pemeliharaan. Checkout versi berbeda dibatasi.
+
+### Fixed
+
+- Hasil scan yang berdekatan masuk ke keranjang yang sama. Harga yang berubah wajib dikonfirmasi ulang sebelum checkout.
+- Pembayaran yang belum pasti dapat diperiksa ulang memakai ID yang sama. Jika struk gagal dicetak, layar menampilkan nomor struk dan langsung memfokuskan Cetak Ulang.
+- Restore menghentikan operasi sementara, mensyaratkan semua shift tertutup, dan mencegah pembayaran lama yang belum ditemukan tercatat ulang.
+- Void setelah penutupan mencatat pengembalian tunai pada shift yang membayar, dengan referensi ke struk asal. Z-Report asal tetap menjadi catatan penutupan.
+
 ## [2.0.0] - 2026-11-23
 
 ### Changed

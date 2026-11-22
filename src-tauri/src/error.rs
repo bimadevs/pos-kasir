@@ -19,6 +19,15 @@ pub enum AppError {
     #[error("{0}")]
     Conflict(String),
 
+    #[error("Total pembayaran berubah menjadi Rp {0}.")]
+    PriceChanged(i64),
+
+    #[error("Server sedang dalam pemeliharaan. Coba lagi setelah pemulihan selesai.")]
+    Maintenance,
+
+    #[error("{0}")]
+    PaymentBeforeRestore(String),
+
     #[error("Kesalahan database: {0}")]
     Database(String),
 

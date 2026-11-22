@@ -382,6 +382,8 @@ pub struct SaleItemInput {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CreateSaleRequest {
     pub payment_id: uuid::Uuid,
+    pub expected_total: Option<i64>,
+    pub restore_generation: Option<String>,
     pub items: Vec<SaleItemInput>,
     pub cash_received: i64,
 }
@@ -662,6 +664,7 @@ pub struct SetupClientRequest {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HealthCheckResponse {
+    pub restore_generation: Option<String>,
     pub status: String,
     pub store_name: String,
     pub server_terminal_name: String,
@@ -669,7 +672,17 @@ pub struct HealthCheckResponse {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BackupPreview {
+    pub path: String,
+    pub modified_at_ms: i64,
+    pub size_bytes: u64,
+    pub backup_latest_receipt: Option<String>,
+    pub active_latest_receipt: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TerminalStatus {
+    pub restore_generation: Option<String>,
     pub config: LocalConfig,
     pub local_lan_ips: Vec<String>,
     pub lan_connected: bool,
