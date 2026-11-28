@@ -22,7 +22,9 @@ Gunakan Windows 10/11 x64, satu Server Terminal, dan 3–5 Client Terminal. Paka
 
 ## Pilot Windows 7 SP1
 
-Unduh artefak x86 dan x64 dari workflow **Build Windows 7 pilot installers** untuk commit yang sama di branch `compat/windows-7`. Gunakan PC Windows 7 SP1 dengan pembaruan SHA-2 sesuai arsitektur installer, LAN toko terisolasi, dan database uji. Jika pilot menggabungkan beberapa versi Windows, pakai versi aplikasi yang sama di semua terminal.
+Unduh artefak x86 dan x64 dari workflow **Build Windows 7 pilot installers** untuk commit yang sama di branch `compat/windows-7`. Gunakan PC Windows 7 SP1 dengan pembaruan SHA-2 sesuai arsitektur installer, LAN toko terisolasi, dan database uji. Untuk pilot campuran Windows 7 dan Windows 10/11, ambil juga artefak internal **Build & Release Windows** dari commit yang sama.
+
+Untuk Windows 7 SP1, Microsoft mencantumkan KB4490628 dan KB4474419 untuk dukungan pembaruan bertanda tangan SHA-2. [Panduan Microsoft](https://support.microsoft.com/en-us/servicing/os/windows/2020/09/2019-sha-2-code-signing-support-requirement-for-windows-and-wsus)
 
 1. Pasang installer NSIS x86 pada Windows 7 SP1 32-bit dan x64 pada Windows 7 SP1 64-bit. Uji pemasangan dan pembukaan pertama dengan internet terputus, lalu buka lagi setelah restart.
 2. Pada tiap arsitektur, konfigurasi sebagai Server Terminal dan sebagai Client Terminal dalam sesi uji terpisah. Uji login Admin dan Cashier di kedua mode. Tutup jendela Server Terminal dan pastikan Client Terminal masih terhubung. Ulangi setelah membuka jendela dari system tray.

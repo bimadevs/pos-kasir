@@ -3,7 +3,7 @@ name: Build & Release Windows
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, compat/windows-7]
   workflow_dispatch:
     inputs:
       publish:
