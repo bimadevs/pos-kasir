@@ -2,7 +2,7 @@ name: Build Windows 7 pilot installers
 
 on:
   push:
-    branches: [compat/windows-7]
+    branches: [main, compat/windows-7]
 
 permissions:
   contents: read
@@ -13,7 +13,6 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/compat/windows-7'
     runs-on: windows-latest
     timeout-minutes: 45
     strategy:
