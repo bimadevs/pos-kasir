@@ -28,7 +28,7 @@ GitHub Actions menguji dan membangun installer Windows untuk peninjauan internal
 
 1. Hentikan transaksi toko. Periksa penyelesaian pembayaran tertunda pada setiap terminal, tutup semua shift, lalu buat cadangan Server Terminal di lokasi terpisah.
 2. Pasang versi yang sama pada Server Terminal dan semua Client Terminal sebelum melanjutkan penjualan. Perubahan kontrak checkout memerlukan upgrade bersama.
-3. Untuk upgrade dari v1.x, masuk sebagai Admin di Server Terminal, salin sertifikat publik LAN dan Pairing Code di Pengaturan, lalu pasangkan ulang Client Terminal. Port baku LAN ialah TCP 3847.
+3. Untuk upgrade dari v1.x, masuk sebagai Admin di Server Terminal, ambil Pairing Code di Pengaturan, lalu pasangkan ulang Client Terminal. Port baku LAN ialah TCP 3847.
 4. Uji satu transaksi, cetak struk, dan tutup shift menggunakan prosedur pilot. Gunakan PC atau database uji untuk latihan pemulihan.
 
 ## Fitur Utama

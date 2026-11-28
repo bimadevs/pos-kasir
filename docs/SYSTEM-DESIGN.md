@@ -419,14 +419,16 @@ Disimpan di `%APPDATA%\com.bimadev.muditamart\local_config.json` pada masing-mas
 }
 ```
 - Nilai `terminal_mode`: `"UNCONFIGURED"` (default sebelum *First-Run Wizard*), `"SERVER"`, atau `"CLIENT"`.
-- Pada Client Terminal, `lan_certificate` menyimpan sertifikat PEM publik yang disalin dari Pengaturan Server Terminal. Identitas TLS Server tersimpan sebagai `lan_tls.json` di folder data aplikasi dan berisi kunci privat yang tetap di Server Terminal.
+- Pada Client Terminal, `lan_certificate` menyimpan sertifikat PEM publik yang berhasil diautentikasi saat pairing. Identitas TLS Server tersimpan sebagai `lan_tls.json` di folder data aplikasi dan berisi kunci privat yang tetap di Server Terminal.
 - Nilai `paper_width`: `58` (32 karakter per baris) atau `80` (48 karakter per baris).
 
 ---
 
 ## 4. Kontrak Tauri IPC Commands & LAN HTTPS API
 
-Ketika berjalan dalam mode `CLIENT`, Tauri Command meneruskan operasi domain ke endpoint HTTPS Axum di **Server Terminal**. Client Terminal memverifikasi sertifikat yang disalin saat pairing dan mengirim header berikut setelah TLS berhasil.
+Saat pairing, Client Terminal mengirim pesan OPAQUE ke `POST /api/v1/pairing`. Server Terminal membatasi frekuensi permintaan dan membalas dengan pesan OPAQUE yang mengautentikasi sertifikat publik melalui konteks protokol. Request ini menggunakan jalur HTTPS khusus pairing dan tidak membawa Pairing Code, password, atau token sesi. Setelah bukti OPAQUE cocok, Client Terminal memakai sertifikat tersebut untuk menguji `GET /api/v1/health` melalui koneksi HTTPS terverifikasi sebelum menyimpan konfigurasi. Sertifikat yang telah ditetapkan tetap dipercaya untuk koneksi normal sampai pairing ulang dilakukan secara eksplisit.
+
+Ketika berjalan dalam mode `CLIENT`, Tauri Command meneruskan operasi domain ke endpoint HTTPS Axum di **Server Terminal**. Client Terminal memverifikasi sertifikat yang disimpan saat pairing dan mengirim header berikut setelah TLS berhasil.
 - `X-Pairing-Code: <pairing_code>`
 - `X-Session-Token: <token>` (kecuali endpoint health & login)
 - `X-Terminal-Name: <terminal_name>`

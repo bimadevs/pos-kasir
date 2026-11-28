@@ -658,7 +658,6 @@ pub struct SetupClientRequest {
     pub server_ip: String,
     pub server_port: u16,
     pub pairing_code: String,
-    pub lan_certificate: String,
     pub terminal_name: String,
 }
 

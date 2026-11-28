@@ -4,7 +4,7 @@ Gunakan Windows 10/11 x64, satu Server Terminal, dan 3–5 Client Terminal. Paka
 
 | Skenario | Bukti lulus |
 | --- | --- |
-| Instalasi dan upgrade | NSIS dan MSI dapat dipasang. Jalankan juga versi portable. Perbarui semua terminal sebelum penjualan. Dari v1.x, uji pemasangan ulang sertifikat LAN dan Pairing Code. |
+| Instalasi dan upgrade | NSIS dan MSI dapat dipasang. Jalankan juga versi portable. Perbarui semua terminal sebelum penjualan. Dari v1.x, uji pairing ulang menggunakan Pairing Code. |
 | Transaksi dan stok terakhir | Pindai barcode sama dan berbeda secara cepat. Cocokkan jumlah fisik dengan baris keranjang. Pada beberapa terminal, beli stok terakhir secara bersamaan. Satu Sale berhasil, stok akhir nol, dan percobaan lain ditolak. |
 | Perubahan harga | Pindai barang, ubah harga atau diskon di katalog, lalu bayar. Pastikan kasir melihat total lama dan baru, menyetujui ulang, dan struk memakai angka yang disetujui. Uji harga naik, turun, dan total nol. |
 | Respons checkout terputus | Putus LAN sewaktu pembayaran sedang ditunggu. Periksa di Server Terminal apakah penjualan sudah tercatat. Sambungkan LAN, lalu tekan Periksa ulang pembayaran. Cocokkan ID, struk, stok, dan kas. Ulangi setelah Client Terminal ditutup dan dibuka. Setiap ID menghasilkan paling banyak satu Sale. |

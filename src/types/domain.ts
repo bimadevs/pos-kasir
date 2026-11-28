@@ -75,7 +75,6 @@ export interface SetupClientRequest {
   server_ip: string;
   server_port: number;
   pairing_code: string;
-  lan_certificate: string;
   terminal_name: string;
 }
 

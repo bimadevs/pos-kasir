@@ -1,6 +1,6 @@
 [package]
 name = "mudita-mart"
-version = "2.2.0"
+version = "2.3.0"
 description = "Mudita Mart Point of Sale"
 authors = ["BimaDev"]
 edition = "2024"
@@ -37,6 +37,8 @@ uuid = { version = "1", features = ["v4", "serde"] }
 thiserror = "2"
 tauri-plugin-single-instance = "=2.4.2"
 tempfile = "3"
+opaque-ke = { version = "4", default-features = false, features = ["ristretto255", "std"] }
+sha2 = "0.10"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Graphics_Printing", "Win32_Graphics_Gdi", "Win32_Foundation", "Win32_Security"] }
@@ -48,3 +50,6 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+[patch.crates-io]
+socket2 = { path = "vendor/socket2" }

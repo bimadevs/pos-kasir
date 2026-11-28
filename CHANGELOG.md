@@ -3,6 +3,17 @@
 Seluruh perubahan penting pada aplikasi **Mudita Mart** didokumentasikan di file ini.
 Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), dan proyek ini mematuhi disiplin **Semantic Versioning (`MAJOR.MINOR.PATCH`) Lockstep** di seluruh manifest (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`) serta tampilan UI (`src/version.ts`).
 
+## [2.3.0] - 2026-11-28
+
+### Changed
+
+- Client Terminal memakai Pairing Code enam karakter untuk memverifikasi dan menyimpan sertifikat Server Terminal secara otomatis.
+
+### Fixed
+
+- Server Terminal dan Client Terminal mencoba kembali pembuatan socket saat Winsock Windows 7 menolak flag pewarisan handle.
+- Pengaturan menampilkan pesan kegagalan LAN tanpa perlu membuka tooltip.
+
 ## [2.2.0] - 2026-11-28
 
 ### Added

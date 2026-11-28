@@ -52,7 +52,6 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
   const [serverIp, setServerIp] = useState(clientConfig?.client_target_ip ?? "192.168.1.10");
   const [serverPort, setServerPort] = useState(clientConfig?.client_target_port ?? 3847);
   const [pairingCode, setPairingCode] = useState(clientConfig?.pairing_code ?? "");
-  const [lanCertificate, setLanCertificate] = useState(clientConfig?.lan_certificate ?? "");
   const [clientTerminalName, setClientTerminalName] = useState(clientConfig?.terminal_name ?? "Kasir 2");
   const [testingConn, setTestingConn] = useState(false);
   const [connResult, setConnResult] = useState<HealthCheckResponse | null>(
@@ -96,7 +95,6 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
         server_ip: sanitizedIp,
         server_port: Number(serverPort) || 3847,
         pairing_code: pairingCode.trim().toUpperCase(),
-        lan_certificate: lanCertificate.trim(),
         terminal_name: clientTerminalName.trim() || "Kasir 2",
       });
       setConnResult(res);
@@ -117,7 +115,6 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
         server_ip: sanitizedIp,
         server_port: Number(serverPort) || 3847,
         pairing_code: pairingCode.trim().toUpperCase(),
-        lan_certificate: lanCertificate.trim(),
         terminal_name: clientTerminalName.trim() || "Kasir 2",
       });
       await refreshTerminalStatus();
@@ -463,7 +460,7 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                     Hubungkan Client Terminal ke Server LAN
                   </h2>
                   <p className="text-xs text-zinc-500">
-                    Ambil alamat IP, Pairing Code, dan sertifikat LAN dari Pengaturan di Server Terminal.
+                    Ambil alamat IP, port, dan Pairing Code dari Pengaturan di Server Terminal.
                   </p>
                 </div>
               </div>
@@ -545,22 +542,6 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                   />
                 </div>
               </div>
-
-              <label className="block text-xs font-bold text-zinc-700">
-                Sertifikat LAN Server Terminal *
-                <textarea
-                  required
-                  rows={3}
-                  spellCheck={false}
-                  value={lanCertificate}
-                  onChange={(event) => {
-                    setLanCertificate(event.target.value);
-                    setConnResult(null);
-                  }}
-                  placeholder="Tempel sertifikat dari Server Terminal"
-                  className="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-zinc-50 px-3 py-2 font-mono text-sm font-normal focus:ring-2 focus:ring-emerald-600"
-                />
-              </label>
 
               {connResult && (
                 <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 flex items-center gap-3 text-xs shadow-2xs">

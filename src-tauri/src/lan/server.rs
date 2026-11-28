@@ -1,7 +1,9 @@
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::lan::middleware::{
     authenticate_request, extract_header_str, verify_pairing_header, HEADER_SESSION_TOKEN,
 };
+use crate::lan::pairing::{self, PairingRequest, PairingResponse, PairingServer};
+use crate::lan::tls::LanTlsIdentity;
 use crate::models::{
     ApproveStockAdjustmentRequest, AuditLog, AuthSession, CancelOpnameSessionRequest, CashMovement,
     CashMovementRequest, CashierShift, CloseShiftRequest, CommitOpnameSessionRequest,
@@ -25,7 +27,7 @@ use axum::{
     response::Response,
     routing::{delete, get, post, put},
 };
-use axum_server::tls_rustls::{RustlsConfig, from_tcp_rustls};
+use axum_server::tls_rustls::from_tcp_rustls;
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -34,6 +36,7 @@ use std::sync::Arc;
 pub struct LanServerState {
     pub core: Arc<CoreService>,
     pub server_terminal_name: String,
+    pairing: Arc<PairingServer>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -86,6 +89,10 @@ pub struct VoidSaleBody {
 
 pub fn build_lan_router(state: LanServerState) -> Router {
     Router::new()
+        .route(
+            pairing::PATH,
+            post(handle_pair).layer(axum::extract::DefaultBodyLimit::max(1024)),
+        )
         .route("/api/v1/health", get(handle_health))
         .route("/api/v1/auth/login", post(handle_login))
         .route("/api/v1/auth/logout", post(handle_logout))
@@ -192,21 +199,35 @@ pub async fn spawn_lan_server(
     core: Arc<CoreService>,
     server_terminal_name: String,
     bind_addr: &str,
-    tls: RustlsConfig,
+    identity: &LanTlsIdentity,
 ) -> AppResult<(SocketAddr, tokio::task::JoinHandle<()>)> {
-    let listener = tokio::net::TcpListener::bind(bind_addr).await?;
+    let tls = identity.server_config().await
+        .map_err(|error| AppError::Network(format!("Konfigurasi TLS Server Terminal gagal: {error}")))?;
+    // Rust's standard listener retries without WSA_FLAG_NO_HANDLE_INHERIT on older Winsock.
+    let listener = std::net::TcpListener::bind(bind_addr)
+        .map_err(|error| AppError::Network(format!("Gagal membuka port LAN {bind_addr}: {error}")))?;
+    listener.set_nonblocking(true)?;
     let local_addr = listener.local_addr()?;
     let router = build_lan_router(LanServerState {
         core,
         server_terminal_name,
+        pairing: Arc::new(PairingServer::new(identity.certificate.clone())),
     });
-    let server = from_tcp_rustls(listener.into_std()?, tls)?;
+    let server = from_tcp_rustls(listener, tls)?;
     let handle = tokio::spawn(async move {
         if let Err(e) = server.serve(router.into_make_service()).await {
             eprintln!("Axum LAN Server terminated: {e}");
         }
     });
     Ok((local_addr, handle))
+}
+
+async fn handle_pair(
+    State(state): State<LanServerState>,
+    Json(request): Json<PairingRequest>,
+) -> AppResult<Json<PairingResponse>> {
+    let code = state.core.get_store_settings()?.pairing_code;
+    state.pairing.respond(&code, request).map(Json)
 }
 
 async fn handle_health(

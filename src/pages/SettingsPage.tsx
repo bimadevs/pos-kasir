@@ -878,17 +878,10 @@ export const SettingsPage: React.FC = () => {
                 </button>
               </div>
             )}
-            {isAdmin && isServer && cfg?.lan_certificate && (
-              <label className="block border-t border-emerald-200 pt-2 font-semibold text-emerald-950">
-                Sertifikat LAN untuk Client Terminal
-                <textarea
-                  value={cfg.lan_certificate}
-                  onFocus={(event) => event.currentTarget.select()}
-                  readOnly
-                  rows={3}
-                  className="mt-1.5 block w-full select-text rounded-lg border border-emerald-200 bg-white p-2 font-mono text-xs font-normal text-zinc-800 focus:ring-2 focus:ring-emerald-600"
-                />
-              </label>
+            {terminalStatus?.server_error && (
+              <p role="status" className="break-words rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-900">
+                {terminalStatus.server_error}
+              </p>
             )}
           </div>
         </div>

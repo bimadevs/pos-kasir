@@ -2,7 +2,7 @@ use crate::config::{detect_local_lan_ips, LocalConfig, PrinterConfig, TerminalMo
 use crate::db::Database;
 use crate::error::{AppError, AppResult};
 use crate::lan::client::RemoteHttpClient;
-use crate::lan::{server::spawn_lan_server, tls::LanTlsIdentity};
+use crate::lan::{pair_certificate, server::spawn_lan_server, tls::LanTlsIdentity};
 use crate::models::{
     ApproveStockAdjustmentRequest, AuditLog, AuthSession, BackupPreview, CashMovement,
     CashMovementRequest, CashierShift, CloseShiftRequest, CommitOpnameSessionRequest,
@@ -22,6 +22,7 @@ use crate::services::core_service::CoreService;
 use crate::services::permissions::{Permission, require_permission};
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use tokio::sync::Mutex as AsyncMutex;
@@ -143,7 +144,7 @@ impl BackendDispatcher {
                 self.core.clone(),
                 cfg.terminal_name.clone(),
                 &bind_addr,
-                identity.server_config().await?,
+                &identity,
             )
             .await
         };
@@ -325,9 +326,6 @@ impl BackendDispatcher {
                             cfg.pairing_code = settings.pairing_code.clone();
                             let _ = self.save_config(cfg.clone());
                         }
-                        cfg.lan_certificate = LanTlsIdentity::load(&self.app_data_dir)
-                            .map(|identity| identity.certificate)
-                            .unwrap_or_default();
                         Ok(TerminalStatus {
                             restore_generation: Some(self.core.checkout_generation()?),
                             config: cfg,
@@ -378,24 +376,35 @@ impl BackendDispatcher {
         &self,
         req: &SetupClientRequest,
     ) -> AppResult<HealthCheckResponse> {
+        self.pair_and_check_client(req).await.map(|(health, _)| health)
+    }
+
+    async fn pair_and_check_client(
+        &self,
+        req: &SetupClientRequest,
+    ) -> AppResult<(HealthCheckResponse, String)> {
         let (clean_ip, clean_port) =
             crate::lan::client::sanitize_server_ip_and_port(&req.server_ip, req.server_port);
-        if clean_ip.is_empty() {
-            return Err(AppError::Validation("IP Server wajib diisi.".to_string()));
+        let ip: Ipv4Addr = clean_ip.parse()
+            .map_err(|_| AppError::Validation("Masukkan alamat IPv4 Server Terminal.".into()))?;
+        if clean_port == 0 {
+            return Err(AppError::Validation("Port Server harus antara 1 dan 65535.".into()));
         }
-        if req.pairing_code.trim().is_empty() {
+        let code = req.pairing_code.trim();
+        if code.len() != 6 || !code.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
             return Err(AppError::Validation(
-                "Pairing Code wajib diisi.".to_string(),
+                "Pairing Code harus berisi 6 karakter huruf atau angka.".into(),
             ));
         }
+        let certificate = pair_certificate(SocketAddr::from((ip, clean_port)), code).await?;
         let client = RemoteHttpClient::new(
             &clean_ip,
             clean_port,
-            &req.pairing_code,
+            &code.to_ascii_uppercase(),
             &req.terminal_name,
-            &req.lan_certificate,
+            &certificate,
         )?;
-        client.health_check().await
+        Ok((client.health_check().await?, certificate))
     }
 
     pub async fn setup_server_terminal(
@@ -431,10 +440,9 @@ impl BackendDispatcher {
             server_ip: clean_ip.clone(),
             server_port: clean_port,
             pairing_code: req.pairing_code.trim().to_uppercase(),
-            lan_certificate: req.lan_certificate.trim().to_string(),
             terminal_name: terminal_name.clone(),
         };
-        let _health = self.test_client_connection(&sanitized_req).await?;
+        let (_, certificate) = self.pair_and_check_client(&sanitized_req).await?;
 
         let mut cfg = self.get_config();
         cfg.terminal_mode = TerminalMode::CLIENT;
@@ -442,7 +450,7 @@ impl BackendDispatcher {
         cfg.client_target_ip = clean_ip;
         cfg.client_target_port = clean_port;
         cfg.pairing_code = sanitized_req.pairing_code;
-        cfg.lan_certificate = sanitized_req.lan_certificate;
+        cfg.lan_certificate = certificate;
         self.save_config(cfg)?;
         self.clear_local_session();
         self.get_terminal_status().await
@@ -1369,6 +1377,35 @@ mod tests {
     use tempfile::TempDir;
 
     #[tokio::test]
+    async fn server_reports_port_conflict_and_recovers_when_port_is_free() {
+        let dir = TempDir::new().unwrap();
+        let terminal = BackendDispatcher::new(dir.path().to_path_buf()).unwrap();
+        let occupied_port = std::net::TcpListener::bind("0.0.0.0:0").unwrap();
+        let mut config = terminal.get_config();
+        config.server_bind_port = occupied_port.local_addr().unwrap().port();
+        terminal.save_config(config).unwrap();
+
+        let status = terminal.setup_server_terminal(&SetupServerRequest {
+            store_name: "Toko Uji LAN".into(),
+            store_address: String::new(),
+            store_phone: String::new(),
+            terminal_name: "Server".into(),
+            admin_username: "admin".into(),
+            admin_full_name: "Admin".into(),
+            admin_password: "adminpassword".into(),
+            admin_pin: "654321".into(),
+            seed_sample_data: false,
+        }).await.unwrap();
+        assert!(!status.lan_connected);
+        assert!(status.server_error.unwrap().contains("Gagal membuka port LAN"));
+
+        drop(occupied_port);
+        let status = terminal.get_terminal_status().await.unwrap();
+        assert!(status.lan_connected);
+        assert!(status.server_error.is_none());
+    }
+
+    #[tokio::test]
     async fn test_lan_client_server_full_roundtrip() {
         let server_dir = TempDir::new().unwrap();
         let client_dir = TempDir::new().unwrap();
@@ -1404,7 +1441,7 @@ mod tests {
             server_dispatcher.core.clone(),
             "Kasir 1 (Server)".to_string(),
             "127.0.0.1:0",
-            identity.server_config().await.unwrap(),
+            &identity,
         )
         .await
         .unwrap();
@@ -1415,22 +1452,16 @@ mod tests {
                 server_ip: "127.0.0.1".to_string(),
                 server_port: addr.port(),
                 pairing_code: "WRONG1".to_string(),
-                lan_certificate: identity.certificate.clone(),
                 terminal_name: "Kasir 2 (Client)".to_string(),
             })
             .await;
         assert!(bad_pair.is_err());
 
         let other_identity = LanTlsIdentity::load_or_create(client_dir.path()).unwrap();
-        let untrusted = client_dispatcher
-            .test_client_connection(&SetupClientRequest {
-                server_ip: "127.0.0.1".into(),
-                server_port: addr.port(),
-                pairing_code: settings.pairing_code.clone(),
-                lan_certificate: other_identity.certificate,
-                terminal_name: "Kasir 2 (Client)".into(),
-            })
-            .await;
+        let untrusted = RemoteHttpClient::new(
+            "127.0.0.1", addr.port(), &settings.pairing_code, "Kasir 2 (Client)",
+            &other_identity.certificate,
+        ).unwrap().health_check().await;
         assert!(matches!(untrusted, Err(AppError::Network(_))));
         // 3. Uji Pairing Code benar dari Client Terminal -> berhasil terhubung
         let client_status = client_dispatcher
@@ -1438,12 +1469,12 @@ mod tests {
                 server_ip: "127.0.0.1".to_string(),
                 server_port: addr.port(),
                 pairing_code: settings.pairing_code.clone(),
-                lan_certificate: identity.certificate.clone(),
                 terminal_name: "Kasir 2 (Client)".to_string(),
             })
             .await
             .unwrap();
         assert!(client_status.lan_connected);
+        assert_eq!(client_status.config.lan_certificate, identity.certificate);
         assert_eq!(
             client_status.store_name.as_deref(),
             Some("Minimarket Berkah LAN")

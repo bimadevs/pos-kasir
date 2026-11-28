@@ -74,7 +74,7 @@ impl RemoteHttpClient {
             .map_err(|_| AppError::Validation("Masukkan alamat IPv4 Server Terminal.".into()))?;
         if lan_certificate.trim().is_empty() {
             return Err(AppError::Validation(
-                "Salin sertifikat LAN dari Pengaturan Server Terminal, lalu pasangkan Client Terminal kembali.".into()
+                "Pasangkan Client Terminal dengan Pairing Code dari Pengaturan Server Terminal.".into()
             ));
         }
         let certificate = Certificate::from_pem(lan_certificate.trim().as_bytes())
