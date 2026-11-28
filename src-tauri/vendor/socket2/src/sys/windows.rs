@@ -353,7 +353,7 @@ pub(crate) fn socket(family: c_int, mut ty: c_int, protocol: c_int) -> io::Resul
             PartialEq::eq,
             INVALID_SOCKET
         )?;
-        let socket = unsafe { Socket::from_raw_socket(raw as StdRawSocket) };
+        let socket = unsafe { crate::Socket::from_raw_socket(raw as StdRawSocket) };
         socket._set_no_inherit(true)?;
         return Ok(socket.into_raw_socket() as RawSocket);
     }
