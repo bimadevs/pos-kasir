@@ -11,6 +11,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+/src-tauri/win7-runtime/
 *.local
 
 # SQLite runtime database & backups

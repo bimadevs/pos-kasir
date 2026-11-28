@@ -3,6 +3,12 @@
 Seluruh perubahan penting pada aplikasi **Mudita Mart** didokumentasikan di file ini.
 Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), dan proyek ini mematuhi disiplin **Semantic Versioning (`MAJOR.MINOR.PATCH`) Lockstep** di seluruh manifest (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`) serta tampilan UI (`src/version.ts`).
 
+## [2.2.0] - 2026-11-28
+
+### Added
+
+- Jalur build installer pilot Windows 7 SP1 x86 dan x64 di branch `compat/windows-7`.
+
 ## [2.1.0] - 2026-11-23
 
 ### Added

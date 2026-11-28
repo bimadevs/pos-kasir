@@ -20,6 +20,15 @@ Gunakan Windows 10/11 x64, satu Server Terminal, dan 3–5 Client Terminal. Paka
 - Setelah restore, masuk kembali. Jika cadangan memuat shift lama yang masih aktif, rekonsiliasi fisik sebelum menutup atau melanjutkan shift. Jika Pairing Code berubah, pasangkan ulang Client Terminal menggunakan kode yang berlaku di Server Terminal.
 - Jika pembayaran lama belum ditemukan, cocokkan ID dengan salinan `muditamart-before-restore.db` di lingkungan uji dan dengan uang fisik. Catat hasil bersama Admin sebelum mengarsipkan pemeriksaan di kasir.
 
+## Pilot Windows 7 SP1
+
+Unduh artefak x86 dan x64 dari workflow **Build Windows 7 pilot installers** untuk commit yang sama di branch `compat/windows-7`. Gunakan PC Windows 7 SP1 dengan pembaruan SHA-2 sesuai arsitektur installer, LAN toko terisolasi, dan database uji. Jika pilot menggabungkan beberapa versi Windows, pakai versi aplikasi yang sama di semua terminal.
+
+1. Pasang installer NSIS x86 pada Windows 7 SP1 32-bit dan x64 pada Windows 7 SP1 64-bit. Uji pemasangan dan pembukaan pertama dengan internet terputus, lalu buka lagi setelah restart.
+2. Pada tiap arsitektur, konfigurasi sebagai Server Terminal dan sebagai Client Terminal dalam sesi uji terpisah. Uji login Admin dan Cashier di kedua mode. Tutup jendela Server Terminal dan pastikan Client Terminal masih terhubung. Ulangi setelah membuka jendela dari system tray.
+3. Jalankan skenario transaksi, stok, Void, pencetakan, scanner, laci, laporan, serta backup dan restore pada tabel di atas. Periksa layar pengaturan dan pembayaran pada resolusi yang dipakai toko. Catat versi WebView2, versi dan arsitektur Windows, model perangkat, dan hasil untuk tiap arsitektur.
+4. Gunakan installer pilot di produksi setelah kedua arsitektur lulus skenario di atas. Simpan catatan hasil bersama ID run GitHub Actions dan cadangan database toko sebelum pemasangan.
+
 ## Publikasi installer resmi
 
 1. Konfigurasikan environment GitHub `production` dengan reviewer dan perlindungan tag `v*`. Isi secret `WINDOWS_SIGNING_PFX_BASE64` dan `WINDOWS_SIGNING_PASSWORD` dengan sertifikat Authenticode yang berwenang. Isi variabel `WINDOWS_SIGNING_TIMESTAMP_URL` dari penerbit sertifikat. Gunakan sertifikat uji dan repo uji untuk menguji alur penandatanganan sebelum rilis pertama.

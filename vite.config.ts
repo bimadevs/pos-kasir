@@ -6,10 +6,12 @@ import tailwindcss from "@tailwindcss/vite";
 import process from "node:process";
 
 const host = process.env.TAURI_DEV_HOST;
+const windows7 = process.env.POS_WIN7_BUILD === "1";
 
 export default defineConfig(() => ({
   plugins: [react(), tailwindcss()],
   clearScreen: false,
+  build: windows7 ? { target: "chrome109", cssTarget: "chrome109" } : undefined,
   server: {
     port: 1420,
     strictPort: true,
