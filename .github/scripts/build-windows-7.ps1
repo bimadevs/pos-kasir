@@ -44,6 +44,8 @@ $overlay = @{
         path = $runtimePath
     } } }
 } | ConvertTo-Json -Depth 5 -Compress
+$overlayPath = Join-Path $staging 'tauri.win7.json'
+Set-Content -LiteralPath $overlayPath -Value $overlay
 
 $env:POS_WIN7_BUILD = '1'
 pnpm build
@@ -52,4 +54,41 @@ pnpm build
 $env:TAURI_CONFIG = $overlay
 $env:RUSTFLAGS = '-C target-feature=+crt-static'
 cargo build --locked --release -Z build-std --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol --target $Target
-pnpm tauri bundle --target $Target --bundles nsis --config $overlay --no-sign
+pnpm tauri bundle --target $Target --bundles nsis --config $overlayPath --no-sign
+
+$installers = @(Get-Item "src-tauri/target/$Target/release/bundle/nsis/*-setup.exe")
+if ($installers.Count -ne 1) {
+    throw 'Expected one NSIS installer.'
+}
+
+$installDir = Join-Path $staging 'install-smoke-test'
+$install = Start-Process -FilePath $installers[0].FullName -ArgumentList @('/S', "/D=$installDir") -Wait -PassThru
+if ($install.ExitCode -ne 0) {
+    throw "Silent install failed with exit code $($install.ExitCode)."
+}
+
+$installedWebView = Join-Path $installDir "$runtimePath/msedgewebview2.exe"
+if (-not (Test-Path -LiteralPath $installedWebView -PathType Leaf)) {
+    throw 'The installer did not install WebView2 to the configured directory.'
+}
+
+$app = Start-Process -FilePath (Join-Path $installDir 'mudita-mart.exe') -PassThru
+try {
+    for ($attempt = 0; $attempt -lt 30; $attempt++) {
+        if ($app.HasExited) {
+            throw "The installed app exited with code $($app.ExitCode)."
+        }
+        $webView = Get-Process -Name msedgewebview2 -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -eq $installedWebView }
+        if ($webView -and $app.MainWindowHandle -ne 0) {
+            return
+        }
+        Start-Sleep -Seconds 1
+        $app.Refresh()
+    }
+    throw 'The installed app did not start with the bundled WebView2.'
+} finally {
+    if (-not $app.HasExited) {
+        Stop-Process -Id $app.Id
+    }
+}
