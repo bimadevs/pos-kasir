@@ -3,7 +3,6 @@ name: Build Windows 7 pilot installers
 on:
   push:
     branches: [compat/windows-7]
-  workflow_dispatch:
 
 permissions:
   contents: read

@@ -50,5 +50,6 @@ pnpm build
 
 # Tauri's build command checks installed rustup targets; Rust only ships Win7 as source.
 $env:TAURI_CONFIG = $overlay
+$env:RUSTFLAGS = '-C target-feature=+crt-static'
 cargo build --locked --release -Z build-std --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol --target $Target
 pnpm tauri bundle --target $Target --bundles nsis --config $overlay --no-sign
