@@ -18,18 +18,26 @@ $version = '109.0.1518.78'
 $runtimeFolder = "Microsoft.WebView2.FixedVersionRuntime.$version.$arch"
 $staging = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP $runtimeFolder)
 
-$loaderVersion = '1.0.1054.31'
+$loaderVersion = '1.0.961.33'
 $loaderPackage = Join-Path $staging 'webview2-loader.zip'
 $loaderUrl = "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$loaderVersion/microsoft.web.webview2.$loaderVersion.nupkg"
 Invoke-WebRequest -Uri $loaderUrl -OutFile $loaderPackage
 if ((Get-FileHash -LiteralPath $loaderPackage -Algorithm SHA256).Hash -ne
-    '0AFE683AA3D143A5F6330DB1CE833C69278B38FE5E1EADEC52F26910AD26E22F') {
+    'C79C7F2638D5E6DC7081B107FE3909E22A7EB5F2E41491D101E0D08C2D88160B') {
     throw "Checksum mismatch for WebView2 SDK $loaderVersion."
 }
 Expand-Archive -LiteralPath $loaderPackage -DestinationPath (Join-Path $staging 'loader')
 $loaderLibDir = Join-Path $staging "loader/build/native/$arch"
-if (-not (Test-Path -LiteralPath (Join-Path $loaderLibDir 'WebView2LoaderStatic.lib') -PathType Leaf)) {
+$loaderLib = Join-Path $loaderLibDir 'WebView2LoaderStatic.lib'
+if (-not (Test-Path -LiteralPath $loaderLib -PathType Leaf)) {
     throw "Missing $arch static loader in WebView2 SDK $loaderVersion."
+}
+
+$llvmBin = Join-Path $env:ProgramFiles 'LLVM/bin'
+$symbols = & (Join-Path $llvmBin 'llvm-nm.exe') --undefined-only $loaderLib
+if (($symbols -match 'EventSetInformation|LoadLibraryExW') -or
+    -not ($symbols -match 'GetFileVersionInfoW')) {
+    throw 'The static loader must use the Windows 7 version APIs without newer DLL search flags.'
 }
 
 $cab = Join-Path $staging "$runtimeFolder.cab"
@@ -67,15 +75,18 @@ pnpm build
 
 # Tauri's build command checks installed rustup targets; Rust only ships Win7 as source.
 $env:TAURI_CONFIG = $overlay
-# Search the pinned loader before the loader supplied by webview2-com-sys.
-$env:CARGO_ENCODED_RUSTFLAGS = @('-C', 'target-feature=+crt-static', '-L', "native=$loaderLibDir") -join [char]31
+# This loader links Version.dll directly. Search for it before the crate's bundled loader.
+$env:CARGO_ENCODED_RUSTFLAGS = @(
+    '-C', 'target-feature=+crt-static', '-L', "native=$loaderLibDir", '-l', 'version'
+) -join [char]31
 cargo build --locked --release -Z build-std --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol --target $Target
 
 $appPath = "src-tauri/target/$Target/release/mudita-mart.exe"
-$readImports = Join-Path $env:ProgramFiles 'LLVM/bin/llvm-readobj.exe'
+$readImports = Join-Path $llvmBin 'llvm-readobj.exe'
 $imports = & $readImports --coff-imports $appPath
-if ($imports -match '\bEventSetInformation\b') {
-    throw 'The Windows 7 executable imports EventSetInformation. Verify which WebView2 loader was linked.'
+if (($imports -match '\bEventSetInformation\b') -or
+    -not ($imports -match '\bGetFileVersionInfoW\b')) {
+    throw 'The installed Windows 7 loader is incompatible. Verify the executable import table.'
 }
 
 pnpm tauri bundle --target $Target --bundles nsis --config $overlayPath --no-sign
@@ -96,7 +107,7 @@ if (-not (Test-Path -LiteralPath $installedWebView -PathType Leaf)) {
     throw 'The installer did not install WebView2 to the configured directory.'
 }
 
-$app = Start-Process -FilePath (Join-Path $installDir 'mudita-mart.exe') -PassThru
+$app = Start-Process -FilePath (Join-Path $installDir 'mudita-mart.exe') -WorkingDirectory $staging.FullName -PassThru
 try {
     for ($attempt = 0; $attempt -lt 30; $attempt++) {
         if ($app.HasExited) {

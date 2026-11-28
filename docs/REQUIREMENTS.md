@@ -176,4 +176,4 @@ Untuk satu transaksi **Sale**:
 | `NFR-WIN-01` | Kompatibilitas Windows | Aplikasi dikemas sebagai installer Windows (`.msi` / `-setup.exe` NSIS), menggunakan path standar `%APPDATA%` Windows (`tauri::path::BaseDirectory::AppData`), dan mendukung penuh Windows 10/11 (64-bit). |
 | `NFR-WIN-02` | Pilot Windows 7 | Branch `compat/windows-7` menghasilkan installer NSIS terpisah untuk Windows 7 SP1 x86 dan x64 dengan dukungan SHA-2. Installer menyertakan WebView2 109 yang diverifikasi dan dapat dipasang tanpa internet. Kedua arsitektur wajib lulus pilot Server Terminal, Admin, dan Cashier di LAN toko terisolasi sebelum dipakai untuk transaksi produksi. |
 
-CI Windows 7 menolak executable yang mengimpor `EventSetInformation`, karena fungsi itu tidak tersedia di semua instalasi Windows 7 SP1.
+CI Windows 7 memverifikasi bahwa loader memakai API versi file yang tersedia di Windows 7 SP1. Build menolak impor `EventSetInformation` pada executable dan pemanggilan `LoadLibraryExW` dari loader yang dipilih, karena loader sebelumnya memakai mode pencarian DLL yang memerlukan pembaruan Windows tambahan.
