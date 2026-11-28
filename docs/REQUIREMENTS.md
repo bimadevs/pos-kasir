@@ -175,3 +175,5 @@ Untuk satu transaksi **Sale**:
 | `NFR-SEC-01` | Keamanan Kredensial & LAN | Password dan PIN **Admin** wajib di-hash (menggunakan Argon2 / Bcrypt) sebelum disimpan di database. Seluruh komunikasi Client Terminal memakai HTTPS dengan sertifikat Server Terminal yang dipercaya saat pairing. Request menyertakan Pairing Code dan token sesi pada endpoint yang membutuhkan login. |
 | `NFR-WIN-01` | Kompatibilitas Windows | Aplikasi dikemas sebagai installer Windows (`.msi` / `-setup.exe` NSIS), menggunakan path standar `%APPDATA%` Windows (`tauri::path::BaseDirectory::AppData`), dan mendukung penuh Windows 10/11 (64-bit). |
 | `NFR-WIN-02` | Pilot Windows 7 | Branch `compat/windows-7` menghasilkan installer NSIS terpisah untuk Windows 7 SP1 x86 dan x64 dengan dukungan SHA-2. Installer menyertakan WebView2 109 yang diverifikasi dan dapat dipasang tanpa internet. Kedua arsitektur wajib lulus pilot Server Terminal, Admin, dan Cashier di LAN toko terisolasi sebelum dipakai untuk transaksi produksi. |
+
+CI Windows 7 menolak executable yang mengimpor `EventSetInformation`, karena fungsi itu tidak tersedia di semua instalasi Windows 7 SP1.

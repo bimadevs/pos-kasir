@@ -17,6 +17,21 @@ if ($Target -eq 'i686-win7-windows-msvc') {
 $version = '109.0.1518.78'
 $runtimeFolder = "Microsoft.WebView2.FixedVersionRuntime.$version.$arch"
 $staging = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP $runtimeFolder)
+
+$loaderVersion = '1.0.1054.31'
+$loaderPackage = Join-Path $staging 'webview2-loader.zip'
+$loaderUrl = "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$loaderVersion/microsoft.web.webview2.$loaderVersion.nupkg"
+Invoke-WebRequest -Uri $loaderUrl -OutFile $loaderPackage
+if ((Get-FileHash -LiteralPath $loaderPackage -Algorithm SHA256).Hash -ne
+    '0AFE683AA3D143A5F6330DB1CE833C69278B38FE5E1EADEC52F26910AD26E22F') {
+    throw "Checksum mismatch for WebView2 SDK $loaderVersion."
+}
+Expand-Archive -LiteralPath $loaderPackage -DestinationPath (Join-Path $staging 'loader')
+$loaderLibDir = Join-Path $staging "loader/build/native/$arch"
+if (-not (Test-Path -LiteralPath (Join-Path $loaderLibDir 'WebView2LoaderStatic.lib') -PathType Leaf)) {
+    throw "Missing $arch static loader in WebView2 SDK $loaderVersion."
+}
+
 $cab = Join-Path $staging "$runtimeFolder.cab"
 $url = "https://github.com/westinyang/WebView2RuntimeArchive/releases/download/$version/$runtimeFolder.cab"
 Invoke-WebRequest -Uri $url -OutFile $cab
@@ -52,8 +67,17 @@ pnpm build
 
 # Tauri's build command checks installed rustup targets; Rust only ships Win7 as source.
 $env:TAURI_CONFIG = $overlay
-$env:RUSTFLAGS = '-C target-feature=+crt-static'
+# Search the pinned loader before the loader supplied by webview2-com-sys.
+$env:CARGO_ENCODED_RUSTFLAGS = @('-C', 'target-feature=+crt-static', '-L', "native=$loaderLibDir") -join [char]31
 cargo build --locked --release -Z build-std --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol --target $Target
+
+$appPath = "src-tauri/target/$Target/release/mudita-mart.exe"
+$readImports = Join-Path $env:ProgramFiles 'LLVM/bin/llvm-readobj.exe'
+$imports = & $readImports --coff-imports $appPath
+if ($imports -match '\bEventSetInformation\b') {
+    throw 'The Windows 7 executable imports EventSetInformation. Verify which WebView2 loader was linked.'
+}
+
 pnpm tauri bundle --target $Target --bundles nsis --config $overlayPath --no-sign
 
 $installers = @(Get-Item "src-tauri/target/$Target/release/bundle/nsis/*-setup.exe")

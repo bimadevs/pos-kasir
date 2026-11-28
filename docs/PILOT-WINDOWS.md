@@ -26,7 +26,7 @@ Unduh artefak x86 dan x64 dari workflow **Build Windows 7 pilot installers** unt
 
 Untuk Windows 7 SP1, Microsoft mencantumkan KB4490628 dan KB4474419 untuk dukungan pembaruan bertanda tangan SHA-2. [Panduan Microsoft](https://support.microsoft.com/en-us/servicing/os/windows/2020/09/2019-sha-2-code-signing-support-requirement-for-windows-and-wsus)
 
-1. Pasang installer NSIS x86 pada Windows 7 SP1 32-bit dan x64 pada Windows 7 SP1 64-bit. Uji pemasangan dan pembukaan pertama dengan internet terputus pada sistem bersih yang belum punya WebView2 atau Visual C++ Redistributable tambahan, lalu buka lagi setelah restart.
+1. Pasang installer NSIS x86 pada Windows 7 SP1 32-bit dan x64 pada Windows 7 SP1 64-bit. Uji pemasangan dan pembukaan pertama dengan internet terputus, tanpa KB3080149 serta tanpa WebView2 atau Visual C++ Redistributable tambahan. Buka lagi setelah restart.
 2. Pada tiap arsitektur, konfigurasi sebagai Server Terminal dan sebagai Client Terminal dalam sesi uji terpisah. Uji login Admin dan Cashier di kedua mode. Tutup jendela Server Terminal dan pastikan Client Terminal masih terhubung. Ulangi setelah membuka jendela dari system tray.
 3. Jalankan skenario transaksi, stok, Void, pencetakan, scanner, laci, laporan, serta backup dan restore pada tabel di atas. Periksa layar pengaturan dan pembayaran pada resolusi yang dipakai toko. Catat versi WebView2, versi dan arsitektur Windows, model perangkat, dan hasil untuk tiap arsitektur.
 4. Gunakan installer pilot di produksi setelah kedua arsitektur lulus skenario di atas. Simpan catatan hasil bersama ID run GitHub Actions dan cadangan database toko sebelum pemasangan.
