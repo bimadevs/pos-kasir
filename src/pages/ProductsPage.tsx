@@ -70,6 +70,7 @@ export const ProductsPage: React.FC = () => {
   const [saving, setSaving] = useState<boolean>(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const productNameRef = useRef<HTMLInputElement | null>(null);
 
   // Excel Import Preview Modal State
   const [importModalOpen, setImportModalOpen] = useState<boolean>(false);
@@ -1000,13 +1001,21 @@ export const ProductsPage: React.FC = () => {
                       />
                     </div>
                     <div>
-                      <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                      <label htmlFor="product-barcode" className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
                         Kode Barcode (EAN/UPC)
                       </label>
                       <input
+                        id="product-barcode"
                         type="text"
+                        autoFocus={!editingProduct}
                         value={formBarcode}
                         onChange={(e) => setFormBarcode(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (!editingProduct && e.key === "Enter" && !e.nativeEvent.isComposing) {
+                            e.preventDefault();
+                            productNameRef.current?.focus();
+                          }
+                        }}
                         placeholder="Scan atau ketik barcode..."
                         className="w-full px-3 py-2 font-mono border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all placeholder:text-zinc-400"
                       />
@@ -1015,10 +1024,12 @@ export const ProductsPage: React.FC = () => {
 
                   <div className="grid grid-cols-4 gap-3">
                     <div className="col-span-2">
-                      <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                      <label htmlFor="product-name" className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
                         Nama Produk *
                       </label>
                       <input
+                        id="product-name"
+                        ref={productNameRef}
                         type="text"
                         required
                         value={formName}

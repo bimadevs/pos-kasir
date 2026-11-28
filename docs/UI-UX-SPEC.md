@@ -116,6 +116,7 @@ Rincian Halaman:
 2. **📦 Produk (`ProductsPage`)**:
    - Tabel pencarian & filter kategori, indikator warna merah pada baris dengan `Stok = 0` dan kuning untuk `Stok <= 5`.
    - Tombol **+ Tambah Produk**, **Import Excel**, dan **Export Excel**.
+   - Form **Tambah Produk** langsung memfokuskan Kode Barcode. Scanner USB HID mengisi kolom tersebut, lalu Enter memindahkan fokus ke Nama Produk. Pengguna juga dapat mengetik kode secara manual.
    - Untuk peran `STOCK`, input harga jual (`selling_price`), diskon, dan harga grosir otomatis dinonaktifkan (read-only).
 3. **📋 Stok Masuk / Koreksi (`StockAdjustmentPage`)**:
    - Form tambah mutasi stok (`RESTOCK`, `DAMAGE`, `LOSS`, `CORRECTION`), Stock Opname massal, dan riwayat mutasi.
@@ -127,6 +128,6 @@ Rincian Halaman:
    - Daftar akun dengan filter 4 peran: `ADMIN`, `CASHIER`, `STOCK`, `REPORTER`.
    - Modal tambah/edit pengguna dengan dropdown peran, badge warna indikator, dan validasi PIN (hanya wajib dan dapat diisi jika peran = `ADMIN`).
 6. **⚙️ Pengaturan (`SettingsPage`)**:
-   - **Tab Printer Lokal (Tersedia untuk Seluruh Peran)**: Pilih Printer Windows, Lebar Kertas (`58mm` / `80mm`), toggle Buka Laci Otomatis, toggle Pratinjau Struk di Layar, tombol **Test Print**, dan **Test Buka Laci**.
+   - **Tab Printer Lokal (Tersedia untuk Seluruh Peran)**: Pilih Printer Windows, Lebar Kertas (`58mm` / `80mm`), toggle Buka Laci Otomatis, toggle Pratinjau Struk di Layar, tombol **Test Print**, dan **Test Buka Laci**. Daftar printer menampilkan status sebagai teks. Detail printer terpilih memakai ikon aplikasi.
    - **Tab Toko & Jaringan LAN (Khusus Admin)**: Ubah Identitas Toko, Ambang Batas Persetujuan Stok (Nominal Rupiah & Persentase), serta Pengaturan LAN / Pairing Code.
-   - **Tab Database & Backup (Khusus Admin di Server Terminal)**: Tombol **Backup Database ke File (`.db`)** dan **Restore Database**.
+   - **Tab Database & Backup (Khusus Admin di Server Terminal)**: **Buat cadangan** membuka dialog pilih folder dan menyimpan file `.db` dengan nama otomatis. **Pilih file cadangan** membuka dialog pilih file `.db`, lalu menampilkan pratinjau dan tombol konfirmasi pemulihan.

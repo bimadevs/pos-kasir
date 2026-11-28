@@ -595,7 +595,9 @@ mod tests {
 
         // 1. Jalankan backup VACUUM INTO
         service.backup_database(&admin, &backup_file).unwrap();
-        assert!(backup_file.exists());
+        let previous_backup = std::fs::read(&backup_file).unwrap();
+        assert!(service.backup_database(&admin, &backup_file).is_err());
+        assert_eq!(std::fs::read(&backup_file).unwrap(), previous_backup);
 
         // 2. Tambah produk baru setelah backup
         service

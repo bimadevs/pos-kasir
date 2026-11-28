@@ -1,7 +1,7 @@
 {
   "name": "mudita-mart",
   "private": true,
-  "version": "2.3.0",
+  "version": "2.4.0",
   "author": "BimaDev",
   "type": "module",
   "scripts": {
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@tauri-apps/api": "2.11.1",
+    "@tauri-apps/plugin-dialog": "2.7.0",
     "@tauri-apps/plugin-opener": "2.5.4",
     "exceljs": "^4.4.0",
     "lucide-react": "^1.59.0",

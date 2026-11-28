@@ -3,6 +3,18 @@
 Seluruh perubahan penting pada aplikasi **Mudita Mart** didokumentasikan di file ini.
 Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), dan proyek ini mematuhi disiplin **Semantic Versioning (`MAJOR.MINOR.PATCH`) Lockstep** di seluruh manifest (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`) serta tampilan UI (`src/version.ts`).
 
+## [2.4.0] - 2026-11-28
+
+### Changed
+
+- Form Tambah Produk langsung berfokus pada barcode dan berpindah ke Nama Produk setelah Enter.
+- Backup membuka dialog pilih folder dan memberi nama file otomatis. Restore membuka dialog pilih file `.db` sebelum pratinjau dan konfirmasi.
+- Pemilih printer thermal memakai teks status dan ikon aplikasi.
+
+### Fixed
+
+- Pembuatan cadangan melindungi file cadangan yang sudah memakai nama tujuan.
+
 ## [2.3.0] - 2026-11-28
 
 ### Changed

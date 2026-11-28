@@ -1,9 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { join } from "@tauri-apps/api/path";
+import { open } from "@tauri-apps/plugin-dialog";
 import {
   CheckCircle2,
   Database,
   HardDriveDownload,
   HardDriveUpload,
+  Monitor,
   Network,
   Power,
   Printer,
@@ -14,7 +17,6 @@ import { useAuth } from "../context/AuthContext";
 import { useTerminal } from "../context/TerminalContext";
 import { ipc } from "../services/ipc";
 import type { BackupPreview, LocalPrinterInfo, PrinterConfig } from "../types/domain";
-import { todayLocalIsoDate } from "../utils/posCalculator";
 import { APP_VERSION_LABEL } from "../version";
 
 function readMaintenanceNote(key: string): string | null {
@@ -45,17 +47,11 @@ function formatPrinterOptionLabel(
   info: LocalPrinterInfo,
   savedPrinterName: string
 ): string {
-  const isSaved = info.name === savedPrinterName;
-  const activeTag = isSaved ? "  ★ [Sedang Digunakan]" : "";
-
-  if (info.is_virtual) {
-    return `🖥️ ${info.name}${activeTag}`;
-  }
-
-  const statusDot = info.is_online ? "🟢" : "⚪";
+  const activeTag = info.name === savedPrinterName ? " • Sedang digunakan" : "";
+  if (info.is_virtual) return `${info.name}${activeTag}`;
   const portTag = info.port_name ? ` [${info.port_name}]` : "";
   const defaultTag = info.is_default ? " • Default Windows" : "";
-  return `${statusDot} ${info.name}${portTag} — ${info.status_label}${defaultTag}${activeTag}`;
+  return `${info.name}${portTag} — ${info.status_label}${defaultTag}${activeTag}`;
 }
 
 export const SettingsPage: React.FC = () => {
@@ -96,10 +92,6 @@ export const SettingsPage: React.FC = () => {
     useState<number>(10);
 
   // Database Backup & Restore state (Admin on Server)
-  const [backupPath, setBackupPath] = useState<string>(
-    `muditamart-backup-${todayLocalIsoDate()}.db`
-  );
-  const [restorePath, setRestorePath] = useState("");
   const [restorePreview, setRestorePreview] = useState<BackupPreview | null>(null);
   const [databaseAction, setDatabaseAction] = useState<"backup" | "preview" | "restore" | null>(null);
   const databaseBusy = useRef(false);
@@ -362,11 +354,13 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
-  const handleBackupDatabase = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!backupPath.trim()) return;
+  const handleBackupDatabase = () => {
     void runDatabaseAction("backup", async () => {
-      const savedPath = await ipc.backupDatabase(backupPath.trim());
+      const folder = await open({ title: "Pilih folder untuk cadangan database", directory: true });
+      if (!folder) return;
+      const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+      const targetPath = await join(folder, `muditamart-backup-${timestamp}.db`);
+      const savedPath = await ipc.backupDatabase(targetPath);
       const savedAt = new Date().toISOString();
       saveMaintenanceNote(lastBackupKey, savedAt);
       setLastBackup(savedAt);
@@ -374,19 +368,22 @@ export const SettingsPage: React.FC = () => {
     });
   };
 
-  const handlePreviewBackup = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!restorePath.trim()) return;
-    setRestorePreview(null);
+  const handlePreviewBackup = () => {
     void runDatabaseAction("preview", async () => {
-      setRestorePreview(await ipc.previewBackup(restorePath.trim()));
+      const file = await open({
+        title: "Pilih file cadangan database",
+        filters: [{ name: "Cadangan SQLite", extensions: ["db"] }],
+      });
+      if (!file) return;
+      setRestorePreview(null);
+      setRestorePreview(await ipc.previewBackup(file));
     });
   };
 
   const handleRestoreDatabase = () => {
     if (!restorePreview) return;
     void runDatabaseAction("restore", async () => {
-      await ipc.restoreDatabase(restorePath.trim(), restorePreview);
+      await ipc.restoreDatabase(restorePreview.path, restorePreview);
       setRestorePreview(null);
       await logout();
     });
@@ -508,7 +505,7 @@ export const SettingsPage: React.FC = () => {
           >
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block font-bold uppercase tracking-wider text-zinc-600">
+                <label htmlFor="thermal-printer" className="block font-bold uppercase tracking-wider text-zinc-600">
                   Pilih Printer Thermal (Win32 Spooler / Simulasi)
                 </label>
                 <button
@@ -525,6 +522,7 @@ export const SettingsPage: React.FC = () => {
                 </button>
               </div>
               <select
+                id="thermal-printer"
                 value={printerName}
                 onChange={(e) => setPrinterName(e.target.value)}
                 className="w-full px-3.5 py-2.5 border border-zinc-300 rounded-xl bg-white text-zinc-900 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
@@ -541,7 +539,7 @@ export const SettingsPage: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-1.5">
                     {selectedPrinterInfo.is_virtual ? (
                       <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                        <span>🖥️</span>
+                        <Monitor aria-hidden="true" className="w-3.5 h-3.5" />
                         {selectedPrinterInfo.status_label}
                       </span>
                     ) : selectedPrinterInfo.is_online ? (
@@ -573,7 +571,8 @@ export const SettingsPage: React.FC = () => {
                   <div>
                     {isSelectedSaved ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold bg-teal-50 text-teal-800 border border-teal-200">
-                        ★ Sedang Digunakan
+                        <CheckCircle2 aria-hidden="true" className="w-3.5 h-3.5" />
+                        Sedang Digunakan
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold bg-amber-50 text-amber-800 border border-amber-200">
@@ -914,71 +913,40 @@ export const SettingsPage: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-2 gap-6 text-xs">
-              <form
-                onSubmit={(e) => void handleBackupDatabase(e)}
-                className="space-y-3"
-              >
-                <label className="block font-bold uppercase tracking-wider text-zinc-600">
+              <section className="space-y-3">
+                <h3 className="font-bold uppercase tracking-wider text-zinc-600">
                   1. Buat Cadangan Database (Backup SQLite)
-                </label>
+                </h3>
                 <p className="text-zinc-500">
-                  Simpan cadangan setiap hari. Gunakan path ke media atau lokasi yang terpisah dari PC Server Terminal.
+                  Pilih folder tujuan. Aplikasi memberi nama file cadangan secara otomatis.
                 </p>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    required
-                    aria-label="Lokasi penyimpanan cadangan"
-                    disabled={databaseAction !== null}
-                    value={backupPath}
-                    onChange={(e) => setBackupPath(e.target.value)}
-                    placeholder="muditamart-backup.db"
-                    className="flex-1 px-3.5 py-2 font-mono border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all placeholder:text-zinc-400"
-                  />
-                  <button
-                    type="submit"
-                    disabled={databaseAction !== null}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 disabled:opacity-50 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white font-bold shrink-0 transition-all cursor-pointer shadow-xs"
-                  >
-                    <HardDriveDownload className="w-4 h-4" />
-                    {databaseAction === "backup" ? "Mencadangkan…" : "Buat cadangan"}
-                  </button>
-                </div>
-              </form>
+                <button
+                  type="button"
+                  onClick={handleBackupDatabase}
+                  disabled={databaseAction !== null}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 disabled:opacity-50 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white font-bold transition-all cursor-pointer shadow-xs"
+                >
+                  <HardDriveDownload aria-hidden="true" className="w-4 h-4" />
+                  {databaseAction === "backup" ? "Memproses cadangan…" : "Buat cadangan"}
+                </button>
+              </section>
 
-              <form
-                onSubmit={handlePreviewBackup}
-                className="space-y-3"
-              >
-                <label className="block font-bold uppercase tracking-wider text-zinc-600">
+              <section className="space-y-3">
+                <h3 className="font-bold uppercase tracking-wider text-zinc-600">
                   2. Pulihkan Database dari File Cadangan (Restore)
-                </label>
+                </h3>
                 <p className="text-zinc-500">
                   Tutup semua shift aktif dan tinjau file cadangan sebelum memulihkan. Sistem membuat salinan pengaman sebelum mengganti database aktif.
                 </p>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    required
-                    aria-label="Lokasi file yang akan dipulihkan"
-                    disabled={databaseAction !== null}
-                    value={restorePath}
-                    onChange={(e) => {
-                      setRestorePath(e.target.value);
-                      setRestorePreview(null);
-                    }}
-                    placeholder="C:\Cadangan\muditamart-backup.db"
-                    className="flex-1 px-3.5 py-2 font-mono border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all placeholder:text-zinc-400"
-                  />
-                  <button
-                    type="submit"
-                    disabled={databaseAction !== null}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 disabled:opacity-50 hover:bg-amber-500 active:bg-amber-700 active:scale-[0.98] text-white font-bold shrink-0 transition-all cursor-pointer shadow-xs"
-                  >
-                    <HardDriveUpload className="w-4 h-4" />
-                    {databaseAction === "preview" ? "Memeriksa…" : "Tinjau cadangan"}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={handlePreviewBackup}
+                  disabled={databaseAction !== null}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 disabled:opacity-50 hover:bg-amber-500 active:bg-amber-700 active:scale-[0.98] text-white font-bold transition-all cursor-pointer shadow-xs"
+                >
+                  <HardDriveUpload aria-hidden="true" className="w-4 h-4" />
+                  {databaseAction === "preview" ? "Memeriksa cadangan…" : "Pilih file cadangan"}
+                </button>
                 {restorePreview && (
                   <section aria-label="Konfirmasi pemulihan" className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">
                     <p role="status" className="font-semibold">Cadangan diperbarui {new Date(restorePreview.modified_at_ms).toLocaleString("id-ID")}</p>
@@ -996,7 +964,7 @@ export const SettingsPage: React.FC = () => {
                     </div>
                   </section>
                 )}
-              </form>
+              </section>
             </div>
           </div>
         )}

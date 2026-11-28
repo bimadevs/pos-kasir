@@ -3565,11 +3565,16 @@ impl CoreService {
             }
         }
         let conn = self.db.lock_conn()?;
-        Self::write_database_snapshot(&conn, target_path)?;
+        Self::stage_database_snapshot(&conn, target_path)?
+            .persist_noclobber(target_path)
+            .map_err(|err| err.error)?;
         Ok(target_path.to_string_lossy().into_owned())
     }
 
-    fn write_database_snapshot(conn: &Connection, target_path: &Path) -> AppResult<()> {
+    fn stage_database_snapshot(
+        conn: &Connection,
+        target_path: &Path,
+    ) -> AppResult<tempfile::NamedTempFile> {
         let parent = target_path
             .parent()
             .filter(|p| !p.as_os_str().is_empty())
@@ -3578,8 +3583,7 @@ impl CoreService {
         let staging = tempfile::NamedTempFile::new_in(parent)?;
         conn.execute("VACUUM INTO ?1", params![staging.path().to_string_lossy()])?;
         staging.as_file().sync_all()?;
-        staging.persist(target_path).map_err(|err| err.error)?;
-        Ok(())
+        Ok(staging)
     }
 
     fn latest_receipt(conn: &Connection) -> AppResult<Option<String>> {
@@ -3708,10 +3712,10 @@ impl CoreService {
         }
         let mut conn = self.db.lock_conn()?;
         if let Some(path) = self.db.db_path() {
-            Self::write_database_snapshot(
-                &conn,
-                &path.with_file_name("muditamart-before-restore.db"),
-            )?;
+            let target = path.with_file_name("muditamart-before-restore.db");
+            Self::stage_database_snapshot(&conn, &target)?
+                .persist(target)
+                .map_err(|err| err.error)?;
         }
         conn.restore(
             rusqlite::DatabaseName::Main,
