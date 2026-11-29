@@ -1,5 +1,5 @@
 import { ModalDialog } from "../components/layout/ModalDialog";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { ipc } from "../services/ipc";
+import { CatalogOptionSelect } from "../components/products/CatalogOptionSelect";
 import { ProductImportPreviewModal } from "../components/products/ProductImportPreviewModal";
 import type {
   DiscountType,
@@ -31,10 +32,15 @@ import {
   calculateUnitDiscount,
   formatRupiah,
 } from "../utils/posCalculator";
+import {
+  buildCategoryOptions,
+  buildUnitOptions,
+  resolveCanonicalOption,
+} from "../utils/productOptions";
 import { useAuth } from "../context/AuthContext";
 
 export const ProductsPage: React.FC = () => {
-  const { canManageProductPrices, canViewCostPrice } = useAuth();
+  const { isAdmin, canManageProductPrices, canViewCostPrice } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [search, setSearch] = useState<string>("");
@@ -161,6 +167,15 @@ export const ProductsPage: React.FC = () => {
     }
   };
 
+  const categoryOptions = useMemo(
+    () => buildCategoryOptions(products, formCategory),
+    [products, formCategory],
+  );
+  const unitOptions = useMemo(
+    () => buildUnitOptions(products, formUnit),
+    [products, formUnit],
+  );
+
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -243,8 +258,11 @@ export const ProductsPage: React.FC = () => {
         sku: formSku.trim(),
         barcode: formBarcode.trim() ? formBarcode.trim() : null,
         name: formName.trim(),
-        category_name: formCategory.trim() || "Umum",
-        unit: formUnit.trim() || "pcs",
+        category_name:
+          resolveCanonicalOption(formCategory, categoryOptions, "category") ||
+          "Umum",
+        unit:
+          resolveCanonicalOption(formUnit, unitOptions, "unit") || "pcs",
         cost_price: costPrice,
         selling_price: sellingPrice,
         discount_type: formDiscountType,
@@ -1011,8 +1029,8 @@ export const ProductsPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-4 gap-3">
-                    <div className="col-span-2">
+                  <div className="space-y-3">
+                    <div>
                       <label htmlFor="product-name" className="block font-bold text-zinc-600 mb-1">
                         Nama Produk *
                       </label>
@@ -1024,31 +1042,31 @@ export const ProductsPage: React.FC = () => {
                         value={formName}
                         onChange={(e) => setFormName(e.target.value)}
                         placeholder="Contoh: Indomie Goreng 85g"
-                        className="w-full px-3 py-2 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors placeholder:text-ink-muted"
+                        className="w-full h-10 px-3 py-2 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors placeholder:text-ink-muted"
                       />
                     </div>
-                    <div>
-                      <label className="block font-bold text-zinc-600 mb-1">
-                        Kategori
-                      </label>
-                      <input
-                        type="text"
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <CatalogOptionSelect
+                        id="product-category"
+                        label="Kategori"
                         value={formCategory}
-                        onChange={(e) => setFormCategory(e.target.value)}
-                        placeholder="Makanan / Minuman"
-                        className="w-full px-3 py-2 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors placeholder:text-ink-muted"
+                        options={categoryOptions}
+                        mode="category"
+                        allowCreate={isAdmin}
+                        createOptionLabel="+ Tambah kategori baru..."
+                        createPlaceholder="Ketik kategori baru (mis. Frozen Food)"
+                        onChange={setFormCategory}
                       />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-zinc-600 mb-1">
-                        Satuan
-                      </label>
-                      <input
-                        type="text"
+                      <CatalogOptionSelect
+                        id="product-unit"
+                        label="Satuan"
                         value={formUnit}
-                        onChange={(e) => setFormUnit(e.target.value)}
-                        placeholder="pcs / btl / bks"
-                        className="w-full px-3 py-2 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors placeholder:text-ink-muted"
+                        options={unitOptions}
+                        mode="unit"
+                        allowCreate={isAdmin}
+                        createOptionLabel="+ Tambah satuan baru..."
+                        createPlaceholder="Ketik satuan baru (mis. galon)"
+                        onChange={setFormUnit}
                       />
                     </div>
                   </div>

@@ -12,6 +12,7 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/),
 - Tab penuh lebar khusus **Riwayat Perubahan** (`AdjustmentHistoryPanel`) dilengkapi pencarian, filter jenis, pagination 25 baris/halaman, serta tombol cepat **Ubah lagi** di tiap baris.
 - Peringatan pra-simpan dinamis bagi Petugas Stok saat perubahan mencapai ambang batas persetujuan Admin dari `store_settings`, serta tampilan pantauan status antrean persetujuan bagi peran `STOCK`.
 - Modul utilitas domain teruji (`src/utils/stockAdjustment.ts` & `src/utils/stockAdjustment.test.ts`).
+- Dropdown **Kategori** dan **Satuan** standar anti-typo (`CatalogOptionSelect` & `src/utils/productOptions.ts`) di form Tambah/Edit Produk yang tersinkronisasi dengan validasi Template Excel, lengkap dengan normalisasi otomatis (Title Case / huruf kecil) dan opsi `+ Tambah baru...` khusus Admin.
 
 ### Changed
 

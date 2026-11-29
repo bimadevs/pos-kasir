@@ -12,6 +12,11 @@ import type {
   StockReport,
 } from "../types/domain";
 
+import {
+  STANDARD_PRODUCT_CATEGORIES,
+  STANDARD_PRODUCT_UNITS,
+} from "./productOptions";
+
 // Palet Warna & Styling Tema Profesional Mudita Mart POS (Forest Green & Warm Gold)
 const THEME_PRIMARY_NAVY = "FF15803D"; // #15803D (Mudita Forest Green)
 const THEME_HEADER_TEXT = "FFFFFFFF"; // White
@@ -19,35 +24,8 @@ const THEME_ZEBRA_ROW = "FFF0FDF4"; // #F0FDF4
 const THEME_BORDER_COLOR = "FFE2E8F0"; // #E2E8F0
 const THEME_ACCENT_GREEN = "FFD97706"; // #D97706 (Mudita Warm Gold)
 
-const COMMON_UNITS = [
-  "pcs",
-  "pack",
-  "box",
-  "kg",
-  "gr",
-  "liter",
-  "ikat",
-  "botol",
-  "sachet",
-  "renceng",
-  "dus",
-  "lusin",
-  "strip",
-  "kaleng",
-];
-
-const COMMON_CATEGORIES = [
-  "Umum",
-  "Sembako",
-  "Minuman",
-  "Makanan",
-  "Bumbu",
-  "Perlengkapan",
-  "Obat",
-  "Rokok",
-  "Susu",
-  "Snack",
-];
+const COMMON_UNITS = STANDARD_PRODUCT_UNITS;
+const COMMON_CATEGORIES = STANDARD_PRODUCT_CATEGORIES;
 
 const thinBorder: Partial<ExcelJS.Borders> = {
   top: { style: "thin", color: { argb: THEME_BORDER_COLOR } },
