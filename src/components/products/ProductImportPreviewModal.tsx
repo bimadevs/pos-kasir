@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { ModalDialog } from "../layout/ModalDialog";
+import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -26,17 +27,6 @@ export const ProductImportPreviewModal: React.FC<
   const [filterTab, setFilterTab] = useState<FilterTab>("ALL");
   const [searchTerm, setSearchTerm] = useState("");
 
-  // Tutup modal dengan tombol Escape jika sedang tidak menyimpan
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isSaving) {
-        onCancel();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isSaving, onCancel]);
-
   const filteredRows = useMemo(() => {
     return summary.rows.filter((r) => {
       // Filter Tab
@@ -63,11 +53,7 @@ export const ProductImportPreviewModal: React.FC<
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-emerald-950/40 backdrop-blur-xs animate-in fade-in duration-150"
-      role="dialog"
-      aria-modal="true"
-    >
+    <ModalDialog aria-label="Pratinjau impor katalog produk" onDismiss={isSaving ? undefined : onCancel}>
       <div className="flex flex-col w-full max-w-6xl max-h-[92vh] bg-white rounded-2xl shadow-2xl border border-zinc-200 overflow-hidden">
         {/* Header Modal */}
         <div className="bg-emerald-700 text-white px-6 py-4 flex items-center justify-between border-b border-emerald-800/80 shadow-xs">
@@ -99,7 +85,7 @@ export const ProductImportPreviewModal: React.FC<
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 px-6 py-4 bg-zinc-50 border-b border-zinc-200">
           {/* Total Baris */}
           <div className="p-3 bg-white rounded-xl border border-zinc-200/90 shadow-2xs">
-            <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Total Baris Terdeteksi</span>
+            <span className="text-xs font-semibold text-zinc-500">Total Baris Terdeteksi</span>
             <div className="flex items-center gap-1.5 mt-1">
               <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
               <span className="text-lg font-extrabold font-mono text-zinc-900">{summary.totalRows} Produk</span>
@@ -108,7 +94,7 @@ export const ProductImportPreviewModal: React.FC<
 
           {/* Produk Baru */}
           <div className="p-3 bg-white rounded-xl border border-zinc-200/90 shadow-2xs">
-            <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Produk Baru Ditambahkan</span>
+            <span className="text-xs font-semibold text-zinc-500">Produk Baru Ditambahkan</span>
             <div className="flex items-center gap-1.5 mt-1 text-emerald-600">
               <PlusCircle className="w-4 h-4" />
               <span className="text-lg font-extrabold font-mono">{summary.newCount} Produk</span>
@@ -117,8 +103,8 @@ export const ProductImportPreviewModal: React.FC<
 
           {/* Produk Diperbarui */}
           <div className="p-3 bg-white rounded-xl border border-zinc-200/90 shadow-2xs">
-            <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Produk Diperbarui (Update)</span>
-            <div className="flex items-center gap-1.5 mt-1 text-amber-600">
+            <span className="text-xs font-semibold text-zinc-500">Produk Diperbarui (Update)</span>
+            <div className="flex items-center gap-1.5 mt-1 text-ink-warning">
               <RefreshCw className="w-4 h-4" />
               <span className="text-lg font-extrabold font-mono">{summary.updateCount} Produk</span>
             </div>
@@ -132,7 +118,7 @@ export const ProductImportPreviewModal: React.FC<
                 : "bg-rose-50 border-rose-300 text-rose-800"
             }`}
           >
-            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-600">Status Integritas Data</span>
+            <span className="text-xs font-semibold text-zinc-600">Status Integritas Data</span>
             <div className="flex items-center gap-1.5 mt-1">
               {summary.isValid ? (
                 <>
@@ -186,7 +172,7 @@ export const ProductImportPreviewModal: React.FC<
               onClick={() => setFilterTab("NEW")}
               className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
                 filterTab === "NEW"
-                  ? "bg-emerald-600 text-white shadow-xs"
+                  ? "bg-action text-white shadow-xs"
                   : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
               }`}
             >
@@ -272,15 +258,15 @@ export const ProductImportPreviewModal: React.FC<
                     </td>
                     <td className="px-3 py-2 text-center">
                       {!row.isValid ? (
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
                           Error
                         </span>
                       ) : row.isNew ? (
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
                           + Baru
                         </span>
                       ) : (
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
                           ↺ Update
                         </span>
                       )}
@@ -296,7 +282,7 @@ export const ProductImportPreviewModal: React.FC<
                         {row.data.name || <span className="text-rose-500 italic">(Kosong)</span>}
                       </div>
                       {!row.isValid && (
-                        <div className="mt-1 text-[11px] font-semibold text-rose-600 flex flex-col gap-0.5">
+                        <div className="mt-1 text-xs font-semibold text-rose-600 flex flex-col gap-0.5">
                           {row.errors.map((err, i) => (
                             <span key={i}>&bull; {err}</span>
                           ))}
@@ -304,10 +290,10 @@ export const ProductImportPreviewModal: React.FC<
                       )}
                     </td>
                     <td className="px-3 py-2 text-zinc-600">
-                      <span className="inline-block px-1.5 py-0.5 rounded-sm bg-zinc-100 border border-zinc-200 text-zinc-800 text-[10px] mr-1">
+                      <span className="inline-block px-1.5 py-0.5 rounded-sm bg-zinc-100 border border-zinc-200 text-zinc-800 text-xs mr-1">
                         {row.data.category_name}
                       </span>
-                      <span className="text-zinc-500 text-[11px] font-mono">
+                      <span className="text-zinc-500 text-xs font-mono">
                         /{row.data.unit}
                       </span>
                     </td>
@@ -339,7 +325,7 @@ export const ProductImportPreviewModal: React.FC<
                           row.data.is_active ? "bg-emerald-600" : "bg-zinc-400"
                         }`}
                       />
-                      <span className="text-[11px] font-semibold text-zinc-700">
+                      <span className="text-xs font-semibold text-zinc-700">
                         {row.data.is_active ? "Aktif" : "Nonaktif"}
                       </span>
                     </td>
@@ -377,9 +363,9 @@ export const ProductImportPreviewModal: React.FC<
               type="button"
               onClick={handleSave}
               disabled={!summary.isValid || isSaving || summary.totalRows === 0}
-              className={`flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-xl transition-all shadow-md ${
+              className={`flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-xl transition-colors shadow-md ${
                 summary.isValid && !isSaving && summary.totalRows > 0
-                  ? "bg-emerald-600 hover:bg-emerald-500 text-white hover:shadow-emerald-600/20 active:scale-98 cursor-pointer"
+                  ? "bg-emerald-600 hover:bg-action-hover text-white hover:shadow-emerald-600/20 active:scale-98 cursor-pointer"
                   : "bg-zinc-200 text-zinc-400 cursor-not-allowed shadow-none"
               }`}
             >
@@ -398,6 +384,6 @@ export const ProductImportPreviewModal: React.FC<
           </div>
         </div>
       </div>
-    </div>
+    </ModalDialog>
   );
 };

@@ -55,7 +55,7 @@ const AppShell: React.FC = () => {
 
   if (loadingTerminal || loadingAuth) {
     return (
-      <div className="h-screen w-screen flex flex-col items-center justify-center bg-[#f4f6f5] text-zinc-800 select-none">
+      <div className="h-screen w-full flex flex-col items-center justify-center bg-[#f4f6f5] text-zinc-800 select-none">
         <img
           src="/logo-emblem.png"
           alt="Logo Mudita Mart"
@@ -87,10 +87,10 @@ const AppShell: React.FC = () => {
   }
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col bg-zinc-100/80 text-zinc-900">
+    <div className="h-screen w-full overflow-hidden flex flex-col bg-zinc-100/80 text-zinc-900">
       <TopBar activeTab={activeTab} onSelectTab={setActiveTab} />
 
-      <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
+      <main className="flex-1 flex flex-col min-h-0 overflow-y-auto">
         {activeTab === "POS" && canAccessPos && (
           <PosRegisterPage onNavigateTab={setActiveTab} />
         )}

@@ -2,9 +2,9 @@
 name: mudita-mart
 description: Sistem Desain & Ergonomi Antarmuka Desktop Retail Mudita Mart (Tauri v2 + React 19 + Tailwind CSS)
 colors:
-  primary: "#16a34a"
-  primary-hover: "#22c55e"
-  primary-active: "#15803d"
+  primary: "#15803d"
+  primary-hover: "#166534"
+  primary-active: "#14532d"
   primary-light: "#f0fdf4"
   primary-border: "#bbf7d0"
   
@@ -24,7 +24,7 @@ colors:
   
   ink-primary-light: "#12161a"
   ink-secondary-light: "#4a545e"
-  ink-muted-light: "#727f8d"
+  ink-muted-light: "#52525b"
   ink-primary-dark: "#fafafa"
   ink-secondary-dark: "#d2d8df"
   ink-muted-dark: "#98a2ad"
@@ -62,13 +62,13 @@ typography:
     letterSpacing: "-0.02em"
   body:
     fontFamily: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "0.875rem"
+    fontSize: "0.9375rem"
     fontWeight: 400
     lineHeight: 1.5
     letterSpacing: "normal"
   label:
     fontFamily: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "0.75rem"
+    fontSize: "0.8125rem"
     fontWeight: 600
     lineHeight: 1.25
     letterSpacing: "0.02em"
@@ -80,7 +80,7 @@ typography:
     letterSpacing: "-0.02em"
   mono-tabular:
     fontFamily: "'JetBrains Mono', Consolas, 'Courier New', monospace"
-    fontSize: "0.875rem"
+    fontSize: "0.9375rem"
     fontWeight: 600
     lineHeight: 1.25
     letterSpacing: "0"
@@ -135,7 +135,7 @@ components:
 
 Dokumen ini adalah **Sumber Kebenaran Tunggal (*Single Source of Truth*)** untuk seluruh keputusan desain visual, hierarki antarmuka, standarisasi warna, tipografi, dan perilaku komponen di aplikasi kasir minimarket **Mudita Mart** (Tauri v2 + React 19 + Tailwind CSS).
 
-Tujuan utama dokumen ini adalah **mengeliminasi seluruh ketidakkonsistenan warna, tombol, radius, dan gaya antarmuka** di seluruh halaman dan komponen, serta memastikan identitas brand yang selaras dengan logo resmi SMK Mudita: kombinasi presisi antara **Mudita Forest Green (`#16a34a` / `#15803d`)**, aksen **Kuning Keemasan / Warm Gold (`#f59e0b` / `#fbbf24`)**, dan **Deep Emerald Charcoal (`#0a130f` / `#101c16`)**, kontras tinggi (*high readability*), ramah kerja shift 12 jam, dan berorientasi *keyboard & barcode scanner-first*.
+Tujuan utama dokumen ini adalah **mengeliminasi seluruh ketidakkonsistenan warna, tombol, radius, dan gaya antarmuka** di seluruh halaman dan komponen, serta memastikan identitas brand yang selaras dengan logo resmi SMK Mudita: kombinasi presisi antara **Mudita Forest Green (`#16a34a` / `#15803d`)**, aksen **Kuning Keemasan / Warm Gold (`#f59e0b` / `#fbbf24`)**, dan **Deep Emerald Charcoal (`#0a130f` / `#101c16`)**, kontras tinggi, ramah kerja shift 12 jam, dan berorientasi *keyboard & barcode scanner-first*.
 
 ---
 
@@ -181,10 +181,10 @@ Dilarang keras menggunakan warna ad-hoc acak. Seluruh elemen wajib mengacu pada 
 ### 2.2. Warna Aksi Utama (Mudita Forest Green)
 
 Aplikasi kasir ini menggunakan **Satu Warna Aksi Utama Konsisten**: **Mudita Forest Green (`#16a34a` / `#15803d`)**.
-- **Base Primary**: `#16a34a` (`bg-teal-600` / `bg-brand-600`) — Tombol utama (Proses Pembayaran, Simpan, Tambah Produk, Login, Pilih, Lanjut Wizard).
+- **Base Primary**: `#15803d` (`bg-action`) — Tombol utama (Proses Pembayaran, Simpan, Tambah Produk, Login, Pilih, Lanjut Wizard).
 - **Hover Primary**: `#22c55e` (`hover:bg-teal-500` / `hover:bg-brand-500`) — Transisi lebih cerah dan hidup pada hover tombol.
-- **Active / Pressed**: `#15803d` (`active:bg-teal-700` atau `active:scale-[0.98]`).
-- **Focus Ring**: `focus:ring-2 focus:ring-teal-500/25 focus:border-teal-600`.
+- **Active / Pressed**: `#14532d` (`active:bg-action-pressed`).
+- **Fokus keyboard**: outline hijau dengan tepi putih, diterapkan melalui `:focus-visible` pada kontrol.
 - **Soft Highlight / Selected**: `bg-teal-50` (`#f0fdf4`) dengan teks `text-teal-800` dan batas `border-teal-600` — digunakan untuk baris terpilih pada tabel keranjang belanja atau item aktif di dropdown pencarian.
 - **Admin Identity**: Avatar inisial Admin dan badge manajer menggunakan `bg-teal-600 text-white`.
 
@@ -232,15 +232,17 @@ Warna semantik memiliki aturan ketat dan tidak boleh ditukar fungsi:
 
 ### 3.2. Skala Hierarki Tipografi
 
+Teks biasa dan placeholder memerlukan kontras minimal 4,5:1. Nama barang, kolom input, dan aksi harian menggunakan 15–16 px. Label, kepala tabel, dan metadata ringkas menggunakan 13 px dengan kapitalisasi kalimat dan jarak huruf normal. Total dan kembalian menggunakan 32–48 px. Nominal tetap memakai digit tabular dan diratakan ke kanan di tabel.
+
 | Nama Tingkat | Ukuran (CSS / Tailwind) | Font Weight | Line Height | Penggunaan Spesifik |
 | :--- | :--- | :--- | :--- | :--- |
 | **Cashier Display** | `2.5rem`–`3rem` (`text-4xl` / `text-5xl`) | 800 (Extrabold) | 1.0 | Angka **TOTAL TAGIHAN** di panel kanan POS & Kembalian Sukses. |
 | **Page Title** | `1.25rem` (`text-xl`) | 800 (Extrabold) | 1.25 | Judul utama halaman (Katalog Produk, Laporan Penjualan, Pengaturan). |
 | **Card Header / Stat** | `1.5rem` (`text-2xl`) | 700 (Bold) | 1.2 | Nilai total ringkasan pada kartu filter (Total Produk, Omzet Hari Ini). |
-| **Section Title** | `0.875rem` (`text-sm`) | 700 (Bold) | 1.3 | Judul blok panel, nama pelanggan/struk, nama barang di keranjang. |
-| **Standard Body** | `0.875rem` (`text-sm`) | 400 (Regular) | 1.5 | Teks form input, teks deskripsi panduan, isi pesan modal konfirmasi. |
-| **Table Header & Label**| `0.6875rem` (`text-[11px]`) | 700 (Bold) | 1.2 | Header kolom tabel keranjang/katalog (UPPERCASE, `tracking-wider`). |
-| **Micro Caption / SKU** | `0.6875rem` (`text-[11px]`) | 500 (Medium) | 1.2 | SKU, barcode, unit satuan barang, timestamp riwayat struk. |
+| **Section Title** | `0.9375rem` (`text-sm`) | 700 (Bold) | 1.3 | Judul blok panel, nama pelanggan/struk, nama barang di keranjang. |
+| **Standard Body** | `0.9375rem` (`text-sm`) | 400 (Regular) | 1.5 | Teks form input, teks deskripsi panduan, isi pesan modal konfirmasi. |
+| **Table Header & Label**| `0.8125rem` (`text-xs`) | 700 (Bold) | 1.2 | Header kolom tabel keranjang/katalog (kapitalisasi kalimat). |
+| **Micro Caption / SKU** | `0.8125rem` (`text-xs`) | 500 (Medium) | 1.2 | SKU, barcode, unit satuan barang, timestamp riwayat struk. |
 
 ---
 
@@ -269,7 +271,7 @@ Ketidakkonsistenan radius sudut (sebagian `rounded-lg`, sebagian `rounded-xl`, s
    - **`shadow-2xl`** (`0 25px 50px -12px rgba(0,0,0,0.25)`): Untuk jendela Modal popup dan Laci Samping (*Drawer*).
 3. **Backdrop Modal**:
    Seluruh modal dan drawer wajib menggunakan backdrop konsisten:
-   `bg-zinc-950/70 backdrop-blur-xs` (bukan `bg-black/40` atau `bg-zinc-900/90` acak).
+   token `--dialog-backdrop` melalui `ModalDialog`.
 
 ---
 
@@ -277,28 +279,28 @@ Ketidakkonsistenan radius sudut (sebagian `rounded-lg`, sebagian `rounded-xl`, s
 
 ### 6.1. Tombol (*Button System*)
 
-Semua tombol wajib memiliki `cursor-pointer`, transisi halus (`transition-all duration-150`), status fokus yang jelas (`focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2`), dan efek klik taktil (`active:scale-[0.98]`).
+Semua tombol wajib memiliki `cursor-pointer`, transisi halus (`transition-colors duration-150`), status fokus yang jelas (`focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2`), dan efek klik taktil (`active:scale-[0.98]`).
 
 #### A. Varian Tombol
 
 ```tsx
 // 1. Primary Button (Aksi Utama Sistem: Tambah Data, Simpan, Konfirmasi, Lanjut)
-const btnPrimary = "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white text-xs font-bold shadow-xs focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100";
+const btnPrimary = "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-xs font-bold shadow-xs focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100";
 
 // 2. Secondary Light Button (Batal, Kembali, Unduh Template, Reset Filter)
-const btnSecondary = "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-700 hover:text-zinc-900 border border-zinc-300 shadow-2xs text-xs font-bold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
+const btnSecondary = "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-700 hover:text-zinc-900 border border-zinc-300 shadow-2xs text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
 
 // 3. Secondary Dark Button (Tombol Operasional di Area Gelap POS: Hold, Recall, Riwayat)
-const btnSecondaryDark = "inline-flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-750 active:bg-slate-700 active:scale-[0.98] text-zinc-200 hover:text-white border border-slate-700/60 shadow-2xs text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
+const btnSecondaryDark = "inline-flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-750 active:bg-slate-700 active:scale-[0.98] text-zinc-200 hover:text-white border border-slate-700/60 shadow-2xs text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
 
 // 4. Success Action Button (Tombol Bayar Kasir F9 Uang Pas, Pembayaran Selesai)
-const btnSuccess = "inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-[0.98] text-white text-sm font-extrabold tracking-wide shadow-xs focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
+const btnSuccess = "inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-[0.98] text-white text-sm font-extrabold tracking-wide shadow-xs focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
 
 // 5. Danger / Void Button (Otorisasi Void F6, Hapus Data Permanen)
-const btnDanger = "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 active:bg-rose-700 active:scale-[0.98] text-white text-xs font-bold shadow-xs focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
+const btnDanger = "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 active:bg-rose-700 active:scale-[0.98] text-white text-xs font-bold shadow-xs focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
 
 // 6. Danger Outline Button (Aksi Hapus Sekunder)
-const btnDangerOutline = "inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-rose-50 active:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-semibold transition-all cursor-pointer";
+const btnDangerOutline = "inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-rose-50 active:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-semibold transition-colors cursor-pointer";
 
 // 7. Ghost Button (Icon Button di Header Modal, Tutup Panel, Pagination)
 const btnGhost = "inline-flex items-center justify-center p-2 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors cursor-pointer";
@@ -317,16 +319,16 @@ Seluruh input form di seluruh aplikasi wajib memiliki ukuran dan visual seragam:
 
 ```tsx
 // Input Text Standard (Katalog Produk, Form User, Modal Input, Form Pengaturan)
-const inputStandard = "w-full h-10 px-3.5 py-2 text-sm text-zinc-900 bg-white border border-zinc-300 rounded-xl placeholder:text-zinc-400 focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 transition-all shadow-2xs disabled:bg-zinc-100 disabled:text-zinc-500";
+const inputStandard = "w-full h-10 px-3.5 py-2 text-sm text-zinc-900 bg-white border border-zinc-300 rounded-xl placeholder:text-ink-muted focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 transition-colors shadow-2xs disabled:bg-zinc-100 disabled:text-zinc-500";
 
 // Input Search & Barcode Utama di POS Register (Scanner Ready)
-const inputPosScan = "flex-1 text-sm font-semibold text-zinc-900 placeholder:text-zinc-400 focus:outline-none bg-transparent";
+const inputPosScan = "flex-1 text-sm font-semibold text-zinc-900 placeholder:text-ink-muted focus:outline-none bg-transparent";
 ```
 
 - **Wadah Search Bar POS**:
-  `flex items-center bg-white border border-zinc-300 focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-500/20 rounded-xl shadow-2xs px-3.5 py-2 transition-all`
+  `flex items-center bg-white border border-zinc-300 focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-500/20 rounded-xl shadow-2xs px-3.5 py-2 transition-colors`
 - **Label Form**:
-  `block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5`
+  `block text-xs font-semibold text-zinc-700 mb-1.5`
 - **Error Text Form**:
   `text-xs text-rose-600 font-semibold mt-1 flex items-center gap-1`
 
@@ -405,8 +407,8 @@ Setiap status memiliki formula:
 1. **Kartu Konten Standar**:
    `bg-white border border-zinc-200/90 rounded-2xl p-6 shadow-2xs`
 2. **Kartu Filter Cepat (Quick Filter Metric Tile)**:
-   - Status Aktif: `bg-slate-900 text-white border-slate-900 shadow-xs p-4 rounded-xl text-left transition-all cursor-pointer`
-   - Status Inaktif: `bg-white text-zinc-800 border-zinc-200 hover:border-zinc-300 p-4 rounded-xl text-left transition-all cursor-pointer`
+   - Status Aktif: `bg-slate-900 text-white border-slate-900 shadow-xs p-4 rounded-xl text-left transition-colors cursor-pointer`
+   - Status Inaktif: `bg-white text-zinc-800 border-zinc-200 hover:border-zinc-300 p-4 rounded-xl text-left transition-colors cursor-pointer`
    - Nilai angka di dalam kartu wajib menggunakan: `text-2xl font-extrabold font-mono mt-1 tabular-nums`.
 
 ---
@@ -414,7 +416,7 @@ Setiap status memiliki formula:
 ### 6.6. Modal Popup & Laci Riwayat (*Drawers*)
 
 Seluruh jendela dialog popup wajib mengikuti struktur tata letak 3 bagian:
-1. **Backdrop**: `fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4`
+1. **Backdrop dan fokus**: gunakan `ModalDialog` agar latar tidak dapat dioperasikan selama dialog terbuka. Fokus masuk ke tindakan yang relevan, tetap di dalam saat Tab, dan kembali ke pemicu atau kolom pindai ketika transaksi selesai.
 2. **Container**: `bg-white rounded-2xl shadow-2xl border border-zinc-200 w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]`
 3. **Modal Header**: `px-6 py-4 border-b border-zinc-100 flex items-center justify-between bg-white shrink-0`
    - Judul: `text-base font-extrabold text-zinc-900 tracking-tight`
@@ -428,7 +430,7 @@ Seluruh jendela dialog popup wajib mengikuti struktur tata letak 3 bagian:
 
 Seluruh tabel (Keranjang POS, Produk, Pengguna, Laporan, Opname Stok) wajib seragam:
 - **Header Kolom (`<thead>`)**:
-  `bg-zinc-50 border-b border-zinc-200 text-[11px] font-bold uppercase tracking-wider text-zinc-500 py-3 px-4 text-left`
+  `bg-zinc-50 border-b border-zinc-200 text-xs font-semibold text-zinc-500 py-3 px-4 text-left`
 - **Baris Data (`<tbody> <tr>`)**:
   `border-b border-zinc-100 hover:bg-zinc-50/70 transition-colors`
 - **Baris Terpilih di Keranjang Kasir**:
@@ -443,28 +445,20 @@ Seluruh tabel (Keranjang POS, Produk, Pengguna, Laporan, Opname Stok) wajib sera
 
 ### 7.1. Layar Wizard Setup Awal (`SetupWizardPage.tsx`)
 - **Latar Belakang**: `bg-slate-950 text-zinc-100` (Kanvas gelap fokus instalasi).
-- **Pilihan Kartu Mode Terminal**: Dua kartu besar (`Server` vs `Client`) dengan bingkai `border-slate-800 bg-slate-900 hover:border-teal-500/60 transition-all rounded-2xl p-6`.
+- **Pilihan Kartu Mode Terminal**: Dua kartu besar (`Server` vs `Client`) dengan bingkai `border-slate-800 bg-slate-900 hover:border-teal-500/60 transition-colors rounded-2xl p-6`.
 - **Tombol Navigasi Wizard**: Tombol "Kembali" menggunakan `btnSecondaryDark`, tombol "Lanjut / Simpan" menggunakan `btnPrimary`.
 
 ### 7.2. Layar Masuk / Kunci Kasir (`LoginPage.tsx`)
 - **Latar Belakang**: `bg-slate-950 text-zinc-100`.
 - **Bilah Status Atas**: Indikator nama toko, nama terminal, dan pill status LAN aktif (`bg-emerald-950/60 text-emerald-400 border-emerald-500/30`).
 - **Kartu Login**: `max-w-md w-full bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-2xl`.
-- **Tombol Masuk**: `w-full h-11 bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white font-bold rounded-xl shadow-xs transition-all cursor-pointer`.
+- **Tombol Masuk**: `w-full h-11 bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white font-bold rounded-xl shadow-xs transition-colors cursor-pointer`.
 
-### 7.3. Layar Kasir Utama (`PosRegisterPage.tsx` — Split-Screen Cockpit)
-- **Struktur**: 2 Kolom Penuh Layar tanpa scroll halaman (`h-[calc(100vh-3.5rem)] overflow-hidden`).
-- **Kolom Kiri (~67% / 8 grid)**:
-  - Kotak scan barcode & autocomplete search produk dengan indikator `[F1]` dan detektor USB Scanner.
-  - Banner peringatan stok/error di bawah kotak pencarian.
-  - Tabel keranjang belanja kasir (`CartTable`) dengan navigasi panah `↑` / `↓` dan ubah qty `F2`.
-- **Kolom Kanan (~33% / 4 grid — Payment Cockpit)**:
-  - Wadah gelap kontras tinggi: `bg-slate-900 text-white rounded-2xl p-5 border border-slate-800 flex flex-col justify-between`.
-  - Kotak display `TOTAL TAGIHAN` raksasa di `bg-slate-950 border border-slate-800` dengan font `text-4xl text-zinc-50 font-extrabold font-mono tabular-nums`.
-  - Grid 4 tombol aksi operasional gelap (`F4 Hold`, `F5 Recall`, `F6 Riwayat/Void`, `F10 Cetak Ulang Struk`).
-  - Dua tombol bayar besar di bawah:
-    1. **`[F9] BAYAR CEPAT UANG PAS`**: `btnSuccess` (Emerald).
-    2. **`[F8] PROSES PEMBAYARAN`**: `btnPrimary` (Mudita Forest Green).
+### 7.3. Layar Kasir Utama (`PosRegisterPage.tsx`)
+- Dua kolom pada ukuran jendela operasional. Pada ruang yang lebih sempit karena pembesaran, kolom ditumpuk dan area kerja dapat digulir.
+- Kolom kiri memuat pencarian berlabel **Pindai atau cari barang**, umpan balik pindai, dan keranjang. Nama barang mendapat kolom terlebar. SKU tampil di tiap baris. Barcode dan stok tampil pada baris terpilih, dengan penanda stok maksimum jika relevan.
+- Kolom kanan memakai permukaan putih. Total bernilai paling menonjol di permukaan hijau muda. Aksi shift dan tindakan operasional berada di atas **Bayar tunai (F8)** dan **Uang pas (F9)** yang tetap terlihat pada 1024 × 680.
+- Bilah atas memprioritaskan terminal, LAN, shift, akun, dan navigasi sesuai peran. Gunakan teks yang dapat dipahami tanpa warna dan tooltip untuk detail teknis.
 
 ### 7.4. Halaman Katalog Produk & Diskon (`ProductsPage.tsx`)
 - **Header**: Judul tebal `text-xl font-extrabold text-zinc-900`, deskripsi `text-xs text-zinc-500`.
@@ -497,7 +491,7 @@ Seluruh tabel (Keranjang POS, Produk, Pengguna, Laporan, Opname Stok) wajib sera
 ### 8.1. Larangan Mutlak (*Strictly Banned Patterns*)
 
 - ❌ **DILARANG MENGGUNAKAN WARNA AD-HOC ACAK**: Dilarang memakai warna pelangi acak. Seluruh antarmuka hanya boleh menggunakan Deep Emerald Charcoal, Mudita Forest Green, Warm Gold, Emerald, Amber, dan Rose.
-- ❌ **DILARANG MENGGUNAKAN HOVER YANG TIDAK KONSISTEN**: Seluruh tombol utama Forest Green wajib menggunakan `hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98]`.
+- ❌ **DILARANG MENGGUNAKAN HOVER YANG TIDAK KONSISTEN**: Tombol utama menggunakan `hover:bg-action-hover active:bg-action-pressed`.
 - ❌ **DILARANG MENGGUNAKAN SUDUT RADIUS ACAK**: Dilarang mencampur `rounded-md`, `rounded-lg`, dan `rounded-xl` pada elemen tombol yang setara. Seluruh tombol form dan modal wajib `rounded-xl`.
 - ❌ **DILARANG MENAMPILKAN ANGKA RUPIAH DENGAN FONT PROPORSIONAL**: Seluruh angka harga dan nominal rupiah wajib menggunakan font mono dengan `tabular-nums` agar tidak bergoyang.
 - ❌ **DILARANG MENGGUNAKAN EMOJI SEBAGAI IKON ANTARMUKA**: Seluruh ikon wajib menggunakan SVG resmi dari **`lucide-react`**.

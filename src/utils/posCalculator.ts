@@ -265,6 +265,11 @@ export function updateCartItemQuantity(
   };
 }
 
+export function parseWholeRupiah(input: string): number | null {
+  const amount = Number(input);
+  return /^\d+$/.test(input) && Number.isSafeInteger(amount) ? amount : null;
+}
+
 /**
  * Memformat bilangan bulat ke format mata uang Rupiah (contoh: 17500 -> "Rp 17.500").
  */

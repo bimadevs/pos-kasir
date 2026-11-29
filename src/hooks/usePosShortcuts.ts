@@ -29,6 +29,7 @@ export function usePosShortcuts(handlers: PosShortcutHandlers): void {
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
       if (event.key === "Escape") {
         event.preventDefault();
         handlers.onEscape();
@@ -36,7 +37,6 @@ export function usePosShortcuts(handlers: PosShortcutHandlers): void {
       }
 
       // Function keys F1-F10 work anywhere on the POS Register when no blocking modal is open
-      // (F9 also works inside PaymentModal if handled there, or triggers quick exact cash from register)
       if (!handlers.isModalOpen) {
         switch (event.key) {
           case "F1":

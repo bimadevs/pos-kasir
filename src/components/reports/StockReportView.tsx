@@ -198,7 +198,7 @@ export const StockReportView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-zinc-200 p-4 flex flex-wrap items-end justify-between gap-4 shadow-2xs print:hidden">
         <div className="flex flex-wrap items-end gap-3 text-xs flex-1 max-w-xl">
           <div className="flex-1 min-w-[200px]">
-            <label className="block font-bold uppercase tracking-wider text-zinc-500 mb-1">
+            <label className="block font-bold text-zinc-500 mb-1">
               Cari Produk (Nama / Barcode / SKU)
             </label>
             <div className="relative">
@@ -208,19 +208,19 @@ export const StockReportView: React.FC = () => {
                 placeholder="Cari barang inventaris..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-3.5 py-2 border border-zinc-300 rounded-xl text-zinc-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all placeholder:text-zinc-400"
+                className="w-full pl-9 pr-3.5 py-2 border border-zinc-300 rounded-xl text-zinc-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors placeholder:text-ink-muted"
               />
             </div>
           </div>
 
           <div className="w-48">
-            <label className="block font-bold uppercase tracking-wider text-zinc-500 mb-1">
+            <label className="block font-bold text-zinc-500 mb-1">
               Kategori
             </label>
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="w-full px-3 py-2 border border-zinc-300 rounded-xl bg-white text-zinc-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+              className="w-full px-3 py-2 border border-zinc-300 rounded-xl bg-white text-zinc-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
             >
               <option value="">Semua Kategori</option>
               {categories.map((cat) => (
@@ -249,7 +249,7 @@ export const StockReportView: React.FC = () => {
             type="button"
             onClick={() => setShowThermalModal(true)}
             disabled={!report || loading}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:scale-[0.98] text-zinc-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:scale-[0.98] text-zinc-700 text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
             title="Pratinjau cetak ringkasan inventaris thermal"
           >
             <Receipt className="w-4 h-4 text-zinc-500" />
@@ -259,7 +259,7 @@ export const StockReportView: React.FC = () => {
             type="button"
             onClick={handlePrintA4}
             disabled={!report || loading}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:scale-[0.98] text-zinc-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:scale-[0.98] text-zinc-700 text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
             title="Cetak format kertas A4 atau simpan ke PDF"
           >
             <Printer className="w-4 h-4 text-zinc-500" />
@@ -269,7 +269,7 @@ export const StockReportView: React.FC = () => {
             type="button"
             onClick={() => void handleExportExcel()}
             disabled={!report || loading}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 hover:bg-action-hover active:bg-teal-700 active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
             title="Ekspor laporan stok & valuasi ke format Excel (.xlsx)"
           >
             <Download className="w-4 h-4" />
@@ -285,11 +285,11 @@ export const StockReportView: React.FC = () => {
           <div className="col-span-4 bg-teal-700 text-white rounded-2xl p-5 shadow-xs border border-teal-800 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-teal-100 flex items-center gap-1.5">
+                <span className="text-xs font-bold text-teal-100 flex items-center gap-1.5">
                   <TrendingUp className="w-4 h-4 text-amber-300" />
                   Potensi Laba Kotor Stok
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-teal-800/80 text-amber-300 text-[10px] font-mono font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-teal-800/80 text-amber-300 text-xs font-mono font-bold">
                   Retail − HPP
                 </span>
               </div>
@@ -306,7 +306,7 @@ export const StockReportView: React.FC = () => {
           {/* Total Stock Quantity & Registered Products */}
           <div className="col-span-4 bg-white rounded-2xl border border-zinc-200 p-5 shadow-2xs flex flex-col justify-between">
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block">
+              <span className="text-xs font-bold text-zinc-500 block">
                 Total Kuantitas Fisik Stok
               </span>
               <div className="text-2xl font-extrabold font-mono text-zinc-900 mt-1.5 tabular-nums">
@@ -316,7 +316,7 @@ export const StockReportView: React.FC = () => {
                 </span>
               </div>
             </div>
-            <div className="pt-3 border-t border-zinc-100 text-[11px] text-zinc-500 flex justify-between font-mono">
+            <div className="pt-3 border-t border-zinc-100 text-xs text-zinc-500 flex justify-between font-mono">
               <span>{report.total_products} Jenis SKU Terdaftar</span>
               <span className="text-emerald-700 font-bold">
                 {report.active_products} Produk Aktif
@@ -327,11 +327,11 @@ export const StockReportView: React.FC = () => {
           {/* Low Stock & Out of Stock Card */}
           <div className="col-span-4 bg-white rounded-2xl border border-zinc-200 p-5 shadow-2xs flex flex-col justify-between">
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block">
+              <span className="text-xs font-bold text-zinc-500 block">
                 Status Kritis &amp; Habis
               </span>
               <div className="flex items-baseline gap-4 mt-1.5">
-                <div className="text-2xl font-extrabold font-mono text-amber-600 tabular-nums">
+                <div className="text-2xl font-extrabold font-mono text-ink-warning tabular-nums">
                   {report.low_stock_count}{" "}
                   <span className="text-xs font-sans font-semibold text-zinc-500">
                     Kritis (≤5)
@@ -345,7 +345,7 @@ export const StockReportView: React.FC = () => {
                 </div>
               </div>
             </div>
-            <div className="pt-3 border-t border-zinc-100 text-[11px] text-zinc-500 flex justify-between">
+            <div className="pt-3 border-t border-zinc-100 text-xs text-zinc-500 flex justify-between">
               <span>Perlu pengadaan restock segera</span>
               <span className="text-amber-700 font-bold font-mono">
                 {((report.low_stock_count / Math.max(1, report.total_products)) * 100).toFixed(0)}% Kritis
@@ -358,37 +358,37 @@ export const StockReportView: React.FC = () => {
       {/* Stock Movements Banner */}
       {report && (
         <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 shadow-2xs">
-          <div className="text-xs font-bold text-emerald-950 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+          <div className="text-xs font-bold text-emerald-950 mb-2 flex items-center gap-1.5">
             <Boxes className="w-4 h-4 text-emerald-700" />
             Rekap Mutasi Stok Historis Keseluruhan
           </div>
           <div className="grid grid-cols-5 gap-3 text-xs">
             <div className="bg-white rounded-xl p-3 border border-emerald-100 shadow-2xs">
-              <span className="text-zinc-500 text-[11px] block">Penambahan Stok (Restock)</span>
+              <span className="text-zinc-500 text-xs block">Penambahan Stok (Restock)</span>
               <span className="font-mono font-bold text-sm text-emerald-700 tabular-nums">
                 +{report.movements.restock_qty.toLocaleString("id-ID")}
               </span>
             </div>
             <div className="bg-white rounded-xl p-3 border border-emerald-100 shadow-2xs">
-              <span className="text-zinc-500 text-[11px] block">Barang Terjual (Sales)</span>
+              <span className="text-zinc-500 text-xs block">Barang Terjual (Sales)</span>
               <span className="font-mono font-bold text-sm text-zinc-800 tabular-nums">
                 -{report.movements.sold_qty.toLocaleString("id-ID")}
               </span>
             </div>
             <div className="bg-white rounded-xl p-3 border border-emerald-100 shadow-2xs">
-              <span className="text-zinc-500 text-[11px] block">Barang Rusak (Damage)</span>
+              <span className="text-zinc-500 text-xs block">Barang Rusak (Damage)</span>
               <span className="font-mono font-bold text-sm text-amber-700 tabular-nums">
                 -{report.movements.damage_qty.toLocaleString("id-ID")}
               </span>
             </div>
             <div className="bg-white rounded-xl p-3 border border-emerald-100 shadow-2xs">
-              <span className="text-zinc-500 text-[11px] block">Barang Hilang (Loss)</span>
+              <span className="text-zinc-500 text-xs block">Barang Hilang (Loss)</span>
               <span className="font-mono font-bold text-sm text-rose-700 tabular-nums">
                 -{report.movements.loss_qty.toLocaleString("id-ID")}
               </span>
             </div>
             <div className="bg-white rounded-xl p-3 border border-emerald-100 shadow-2xs">
-              <span className="text-zinc-500 text-[11px] block">Koreksi Fisik (Correction)</span>
+              <span className="text-zinc-500 text-xs block">Koreksi Fisik (Correction)</span>
               <span
                 className={`font-mono font-bold text-sm tabular-nums ${
                   report.movements.correction_delta >= 0
@@ -414,7 +414,7 @@ export const StockReportView: React.FC = () => {
         </div>
         <div className="overflow-x-auto max-h-[500px]">
           <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-zinc-50 border-b border-zinc-200 text-[11px] font-bold uppercase tracking-wider text-zinc-600 sticky top-0 z-10">
+            <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-bold text-zinc-600 sticky top-0 z-10">
               <tr>
                 <th className="py-3 px-4">Produk</th>
                 <th className="py-3 px-4 text-center">Stok Fisik</th>
@@ -455,7 +455,7 @@ export const StockReportView: React.FC = () => {
                       <div className="font-bold text-zinc-900">
                         {it.product_name}
                       </div>
-                      <div className="font-mono text-[10px] text-zinc-400">
+                      <div className="font-mono text-xs text-zinc-400">
                         SKU: {it.sku} • {it.category_name}
                         {it.barcode ? ` • ${it.barcode}` : ""}
                       </div>
@@ -465,7 +465,7 @@ export const StockReportView: React.FC = () => {
                     </td>
                     <td className="py-3 px-4 text-center">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold font-mono ${
+                        className={`px-2 py-0.5 rounded-full text-xs font-bold font-mono ${
                           it.stock <= 0
                             ? "bg-rose-100 text-rose-800 border border-rose-200"
                             : it.is_low_stock

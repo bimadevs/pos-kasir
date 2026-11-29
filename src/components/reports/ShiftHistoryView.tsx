@@ -99,7 +99,7 @@ export const ShiftHistoryView: React.FC = () => {
       {/* Summary Metrics */}
       <div className="grid grid-cols-4 gap-3.5">
         <div className="bg-white rounded-xl border border-zinc-200 p-3.5 shadow-2xs">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+          <div className="text-xs font-bold text-zinc-500">
             Total Sesi Shift Tercatat
           </div>
           <div className="text-xl font-extrabold font-mono text-zinc-900 mt-1">
@@ -111,7 +111,7 @@ export const ShiftHistoryView: React.FC = () => {
         </div>
 
         <div className="bg-white rounded-xl border border-zinc-200 p-3.5 shadow-2xs">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
+          <div className="text-xs font-bold text-teal-700">
             Total Penjualan Tunai
           </div>
           <div className="text-xl font-extrabold font-mono text-teal-700 mt-1">
@@ -120,7 +120,7 @@ export const ShiftHistoryView: React.FC = () => {
         </div>
 
         <div className="bg-white rounded-xl border border-zinc-200 p-3.5 shadow-2xs">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+          <div className="text-xs font-bold text-zinc-500">
             Total Selisih Kas Laci
           </div>
           <div
@@ -140,7 +140,7 @@ export const ShiftHistoryView: React.FC = () => {
           <button
             type="button"
             onClick={() => void loadShifts()}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 text-zinc-700 font-bold shadow-2xs transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 text-zinc-700 font-bold shadow-2xs transition-colors cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Muat Ulang Data
@@ -201,7 +201,7 @@ export const ShiftHistoryView: React.FC = () => {
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
-            <thead className="bg-zinc-50 border-b border-zinc-200 text-[10px] font-bold uppercase tracking-wider text-zinc-600">
+            <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-bold text-zinc-600">
               <tr>
                 <th className="py-2.5 px-3.5">Status</th>
                 <th className="py-2.5 px-3.5">Kasir &amp; Terminal</th>
@@ -242,7 +242,7 @@ export const ShiftHistoryView: React.FC = () => {
                     >
                       <td className="py-2.5 px-3.5">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold ${
                             isOpen
                               ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
                               : "bg-zinc-100 text-zinc-700 border border-zinc-200"
@@ -255,11 +255,11 @@ export const ShiftHistoryView: React.FC = () => {
                         <div className="font-bold text-zinc-900">
                           {shift.cashier_name_snapshot}
                         </div>
-                        <div className="text-[10px] text-zinc-400 font-mono">
+                        <div className="text-xs text-zinc-400 font-mono">
                           {shift.terminal_name}
                         </div>
                       </td>
-                      <td className="py-2.5 px-3.5 text-[11px] font-mono text-zinc-600">
+                      <td className="py-2.5 px-3.5 text-xs font-mono text-zinc-600">
                         <div>Buka: {formatDateTimeId(shift.opened_at)}</div>
                         {shift.closed_at ? (
                           <div className="text-zinc-500">

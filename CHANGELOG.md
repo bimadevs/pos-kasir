@@ -3,6 +3,19 @@
 Seluruh perubahan penting pada aplikasi **Mudita Mart** didokumentasikan di file ini.
 Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), dan proyek ini mematuhi disiplin **Semantic Versioning (`MAJOR.MINOR.PATCH`) Lockstep** di seluruh manifest (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`) serta tampilan UI (`src/version.ts`).
 
+## [2.5.0] - 2026-11-29
+
+### Changed
+
+- Layar kasir menampilkan nama barang lebih lebar, ringkasan dan aksi pembayaran tetap terlihat, serta status terminal dan akun tetap tersedia pada jendela kecil.
+- Produk, stok, laporan, pengguna, pengaturan, login, dan setup menggunakan teks dan label yang lebih mudah dipindai.
+
+### Fixed
+
+- F9 mengisi uang pas melalui dialog konfirmasi. Input tunai menerima rupiah utuh, termasuk nominal di luar kelipatan Rp100.
+- Dialog menahan fokus keyboard dan mengembalikannya ke aksi pemicu. Struk yang gagal dicetak mengarahkan fokus ke cetak ulang.
+- Pratinjau laporan shift dan struk penjualan memiliki status cetak masing-masing.
+
 ## [2.4.0] - 2026-11-28
 
 ### Changed

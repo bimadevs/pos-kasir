@@ -1,3 +1,4 @@
+import { ModalDialog } from "../layout/ModalDialog";
 import React, { useState } from "react";
 import { Check, Copy, Globe, Printer, X } from "lucide-react";
 import { ipc } from "../../services/ipc";
@@ -89,23 +90,23 @@ export const ReportThermalModal: React.FC<ReportThermalModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+    <ModalDialog aria-label={title} onDismiss={printing ? undefined : onClose}>
       <div className="bg-white rounded-2xl shadow-2xl border border-zinc-200 w-full max-w-lg overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
         <div className="px-5 py-4 border-b border-zinc-200 flex items-center justify-between bg-zinc-50">
           <div>
             <div className="flex items-center gap-2">
               <h3 className="font-bold text-sm text-zinc-900">{title}</h3>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-teal-100 text-teal-800 border border-teal-200">
+              <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-teal-100 text-teal-800 border border-teal-200">
                 {paperWidth}mm • {cols} Kolom
               </span>
               {leftMarginChars > 0 && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-100 text-amber-900 border border-amber-200">
+                <span className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-amber-100 text-amber-900 border border-amber-200">
                   +{leftMarginChars} Spasi
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-zinc-500 mt-0.5">
+            <p className="text-xs text-zinc-500 mt-0.5">
               Target Printer: <strong className="text-zinc-700">{printerName}</strong>
             </p>
           </div>
@@ -166,7 +167,7 @@ export const ReportThermalModal: React.FC<ReportThermalModalProps> = ({
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-100 text-zinc-700 text-xs font-semibold cursor-pointer transition-all shadow-2xs"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-100 text-zinc-700 text-xs font-semibold cursor-pointer transition-colors shadow-2xs"
             >
               {copied ? (
                 <>
@@ -183,7 +184,7 @@ export const ReportThermalModal: React.FC<ReportThermalModalProps> = ({
             <button
               type="button"
               onClick={handleBrowserPrint}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-100 text-zinc-700 text-xs font-semibold cursor-pointer transition-all shadow-2xs"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-100 text-zinc-700 text-xs font-semibold cursor-pointer transition-colors shadow-2xs"
               title="Cetak via dialog browser standar (opsi simpan PDF)"
             >
               <Globe className="w-3.5 h-3.5 text-zinc-500" />
@@ -195,7 +196,7 @@ export const ReportThermalModal: React.FC<ReportThermalModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 rounded-xl text-zinc-600 hover:bg-zinc-200/60 text-xs font-semibold cursor-pointer transition-all"
+              className="px-3.5 py-1.5 rounded-xl text-zinc-600 hover:bg-zinc-200/60 text-xs font-semibold cursor-pointer transition-colors"
             >
               Tutup
             </button>
@@ -203,7 +204,7 @@ export const ReportThermalModal: React.FC<ReportThermalModalProps> = ({
               type="button"
               onClick={() => void handleThermalPrint()}
               disabled={printing}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 text-white text-xs font-bold cursor-pointer transition-all shadow-xs disabled:opacity-50"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-action-hover active:bg-teal-700 text-white text-xs font-bold cursor-pointer transition-colors shadow-xs disabled:opacity-50"
             >
               <Printer className="w-4 h-4" />
               {printing ? "Mengirim ke Printer..." : "Cetak ke Printer Thermal"}
@@ -211,6 +212,6 @@ export const ReportThermalModal: React.FC<ReportThermalModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </ModalDialog>
   );
 };

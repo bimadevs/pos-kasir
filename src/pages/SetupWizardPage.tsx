@@ -172,7 +172,7 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
           <div>
             <div className="mb-6">
               <h2 className="text-2xl font-bold text-zinc-900 tracking-tight">
-                Pilih Peran Komputer Kasir Ini
+                Pilih fungsi komputer ini
               </h2>
               <p className="text-sm text-zinc-500 mt-1">
                 Aplikasi ini dapat berjalan sebagai pusat database toko
@@ -188,34 +188,32 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                   setErrorMsg(null);
                   setSelectedMode("SERVER");
                 }}
-                className="text-left group rounded-2xl bg-white border-2 border-zinc-200 hover:border-emerald-500 p-7 transition-all cursor-pointer flex flex-col justify-between shadow-xs hover:shadow-md"
+                className="text-left group rounded-2xl bg-white border-2 border-zinc-200 hover:border-emerald-500 p-7 transition-colors cursor-pointer flex flex-col justify-between shadow-xs hover:shadow-md"
               >
                 <div>
                   <div className="flex items-center justify-between mb-4">
                     <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
                       <Server className="w-6 h-6" />
                     </div>
-                    <span className="text-xs font-mono font-bold uppercase px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-300">
-                      1 PC Utama per Toko
+                    <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-300">
+                      Server Terminal
                     </span>
                   </div>
                   <h3 className="text-xl font-bold text-zinc-900 group-hover:text-emerald-700 transition-colors">
-                    Jadikan Komputer Server Utama (Server Terminal)
+                    Komputer utama toko
                   </h3>
                   <p className="text-sm text-zinc-600 mt-2 leading-relaxed">
-                    Pilih ini untuk <strong>1 komputer utama toko</strong> yang
-                    menyimpan database SQLite terpusat, membuka layanan LAN
-                    otomatis, sekaligus dipakai melayani transaksi kasir.
+                    Komputer ini menyimpan data toko dan melayani transaksi.
+                    Kasir pendamping terhubung ke komputer ini melalui jaringan toko.
                   </p>
                 </div>
 
                 <div className="mt-6 pt-4 border-t border-zinc-100 flex items-center justify-between text-xs text-zinc-500">
                   <span className="flex items-center gap-1.5">
-                    <Database className="w-4 h-4 text-emerald-600" /> Database
-                    SQLite WAL Lokal
+                    <Database className="w-4 h-4 text-emerald-600" /> Data toko tersimpan di sini
                   </span>
                   <span className="font-bold text-emerald-700">
-                    Pilih Mode Server →
+                    Pilih komputer utama
                   </span>
                 </div>
               </button>
@@ -227,35 +225,32 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                   setErrorMsg(null);
                   setSelectedMode("CLIENT");
                 }}
-                className="text-left group rounded-2xl bg-white border-2 border-zinc-200 hover:border-emerald-500 p-7 transition-all cursor-pointer flex flex-col justify-between shadow-xs hover:shadow-md"
+                className="text-left group rounded-2xl bg-white border-2 border-zinc-200 hover:border-emerald-500 p-7 transition-colors cursor-pointer flex flex-col justify-between shadow-xs hover:shadow-md"
               >
                 <div>
                   <div className="flex items-center justify-between mb-4">
                     <div className="w-12 h-12 rounded-xl bg-zinc-100 border border-zinc-200 flex items-center justify-center text-zinc-600">
                       <Monitor className="w-6 h-6" />
                     </div>
-                    <span className="text-xs font-mono font-bold uppercase px-2.5 py-1 rounded-md bg-zinc-100 text-zinc-700 border border-zinc-200">
-                      Hingga 5 PC Pendamping
+                    <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-md bg-zinc-100 text-zinc-700 border border-zinc-200">
+                      Client Terminal
                     </span>
                   </div>
                   <h3 className="text-xl font-bold text-zinc-900 group-hover:text-emerald-700 transition-colors">
-                    Hubungkan sebagai Kasir Pendamping (Client Terminal)
+                    Kasir pendamping
                   </h3>
                   <p className="text-sm text-zinc-600 mt-2 leading-relaxed">
-                    Pilih ini untuk{" "}
-                    <strong>komputer meja kasir ke-2 s.d. ke-5</strong> yang
-                    terhubung ke Komputer Server melalui kabel LAN atau Wi-Fi
-                    lokal toko.
+                    Pilih ini untuk meja kasir tambahan yang terhubung ke
+                    komputer utama melalui kabel LAN atau Wi-Fi toko.
                   </p>
                 </div>
 
                 <div className="mt-6 pt-4 border-t border-zinc-100 flex items-center justify-between text-xs text-zinc-500">
                   <span className="flex items-center gap-1.5">
-                    <Network className="w-4 h-4 text-zinc-500" /> Sinkron Real-Time
-                    via LAN
+                    <Network className="w-4 h-4 text-zinc-500" /> Perlu koneksi ke komputer utama
                   </span>
                   <span className="font-bold text-zinc-700 group-hover:text-emerald-700 transition-colors">
-                    Pilih Mode Client →
+                    Pilih kasir pendamping
                   </span>
                 </div>
               </button>
@@ -282,7 +277,7 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedMode(null)}
-                className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-900 px-3.5 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 active:scale-[0.98] border border-zinc-300 cursor-pointer transition-all"
+                className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-900 px-3.5 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 active:scale-[0.98] border border-zinc-300 cursor-pointer transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" /> Ganti Mode
               </button>
@@ -291,11 +286,11 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Kolom Kiri: Identitas Toko */}
               <div className="space-y-4">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                <h3 className="text-xs font-bold text-emerald-700">
                   1. Identitas Toko & Terminal
                 </h3>
                 <div>
-                  <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
                     Nama Toko / Minimarket *
                   </label>
                   <input
@@ -303,37 +298,37 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                     required
                     value={storeName}
                     onChange={(e) => setStoreName(e.target.value)}
-                    className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all placeholder:text-zinc-400 shadow-2xs"
+                    className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors placeholder:text-ink-muted shadow-2xs"
                     placeholder="Contoh: Mudita Mart"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
                     Alamat Toko (Tercetak di Struk)
                   </label>
                   <input
                     type="text"
                     value={storeAddress}
                     onChange={(e) => setStoreAddress(e.target.value)}
-                    className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all placeholder:text-zinc-400 shadow-2xs"
+                    className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors placeholder:text-ink-muted shadow-2xs"
                     placeholder="Jl. Merdeka No. 10"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
+                    <label className="block text-xs font-bold text-zinc-700 mb-1.5">
                       Nomor Telepon Toko
                     </label>
                     <input
                       type="text"
                       value={storePhone}
                       onChange={(e) => setStorePhone(e.target.value)}
-                      className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all placeholder:text-zinc-400 shadow-2xs"
+                      className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors placeholder:text-ink-muted shadow-2xs"
                       placeholder="0812..."
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
+                    <label className="block text-xs font-bold text-zinc-700 mb-1.5">
                       Nama Meja Kasir Ini *
                     </label>
                     <input
@@ -341,7 +336,7 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                       required
                       value={serverTerminalName}
                       onChange={(e) => setServerTerminalName(e.target.value)}
-                      className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all shadow-2xs"
+                      className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors shadow-2xs"
                     />
                   </div>
                 </div>
@@ -366,13 +361,13 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
 
               {/* Kolom Kanan: Akun Admin Pertama */}
               <div className="space-y-4">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
+                <h3 className="text-xs font-bold text-emerald-700 flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4" /> 2. Akun Admin Pertama &
                   PIN Otorisasi Void
                 </h3>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
+                    <label className="block text-xs font-bold text-zinc-700 mb-1.5">
                       Username Login *
                     </label>
                     <input
@@ -381,11 +376,11 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                       minLength={3}
                       value={adminUsername}
                       onChange={(e) => setAdminUsername(e.target.value)}
-                      className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all shadow-2xs"
+                      className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors shadow-2xs"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
+                    <label className="block text-xs font-bold text-zinc-700 mb-1.5">
                       Nama Lengkap Admin *
                     </label>
                     <input
@@ -393,12 +388,12 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                       required
                       value={adminFullName}
                       onChange={(e) => setAdminFullName(e.target.value)}
-                      className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all shadow-2xs"
+                      className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors shadow-2xs"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
                     Password Admin (Min. 6 Karakter) *
                   </label>
                   <input
@@ -408,11 +403,11 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                     value={adminPassword}
                     onChange={(e) => setAdminPassword(e.target.value)}
                     placeholder="Minimal 6 karakter"
-                    className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all placeholder:text-zinc-400 shadow-2xs"
+                    className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors placeholder:text-ink-muted shadow-2xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
                     PIN Otorisasi Admin (4–6 Digit Angka untuk Void Struk) *
                   </label>
                   <input
@@ -425,9 +420,9 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                       setAdminPin(e.target.value.replace(/\D/g, ""))
                     }
                     placeholder="Contoh: 123456"
-                    className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm font-mono tracking-widest focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all shadow-2xs"
+                    className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm font-mono tracking-widest focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors shadow-2xs"
                   />
-                  <p className="text-[11px] text-zinc-500 mt-1">
+                  <p className="text-xs text-zinc-500 mt-1">
                     PIN ini digunakan saat mengotorisasi pembatalan transaksi
                     (Void) di meja kasir.
                   </p>
@@ -439,7 +434,7 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-[0.98] disabled:opacity-50 text-white font-extrabold text-sm shadow-sm cursor-pointer transition-all disabled:cursor-not-allowed disabled:active:scale-100"
+                className="px-6 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] disabled:opacity-50 text-white font-extrabold text-sm shadow-sm cursor-pointer transition-colors disabled:cursor-not-allowed disabled:active:scale-100"
               >
                 {submitting
                   ? "Menginisialisasi Database & Server LAN..."
@@ -468,7 +463,7 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
               <button
                 type="button"
                 onClick={onCancel ?? (() => setSelectedMode(null))}
-                className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-900 px-3.5 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 active:scale-[0.98] border border-zinc-300 cursor-pointer transition-all"
+                className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 hover:text-zinc-900 px-3.5 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 active:scale-[0.98] border border-zinc-300 cursor-pointer transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" /> {clientConfig ? "Batal" : "Ganti Mode"}
               </button>
@@ -478,7 +473,7 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
             <div className="space-y-4">
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-2">
-                  <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
                     Alamat IPv4 Server Terminal *
                   </label>
                   <input
@@ -490,11 +485,11 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                       setConnResult(null);
                     }}
                     placeholder="Contoh: 192.168.1.10"
-                    className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm font-mono focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all placeholder:text-zinc-400 shadow-2xs"
+                    className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm font-mono focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors placeholder:text-ink-muted shadow-2xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
                     Port LAN *
                   </label>
                   <input
@@ -505,14 +500,14 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                       setServerPort(Number(e.target.value));
                       setConnResult(null);
                     }}
-                    className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm font-mono focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all shadow-2xs"
+                    className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm font-mono focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors shadow-2xs"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
                     Pairing Code Toko (6 Karakter) *
                   </label>
                   <input
@@ -525,11 +520,11 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                       setConnResult(null);
                     }}
                     placeholder="Contoh: A9K2M7"
-                    className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm font-mono uppercase tracking-widest focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all placeholder:text-zinc-400 shadow-2xs"
+                    className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm font-mono focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors placeholder:text-ink-muted shadow-2xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
                     Nama Terminal Kasir Ini *
                   </label>
                   <input
@@ -538,7 +533,7 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                     value={clientTerminalName}
                     onChange={(e) => setClientTerminalName(e.target.value)}
                     placeholder="Contoh: Kasir 2"
-                    className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all placeholder:text-zinc-400 shadow-2xs"
+                    className="w-full h-10 px-3.5 py-2 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors placeholder:text-ink-muted shadow-2xs"
                   />
                 </div>
               </div>
@@ -564,7 +559,7 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                 type="button"
                 disabled={testingConn}
                 onClick={handleTestClientConnection}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 active:bg-zinc-300 active:scale-[0.98] text-zinc-700 hover:text-zinc-900 border border-zinc-300 font-semibold text-xs cursor-pointer transition-all disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 active:bg-zinc-300 active:scale-[0.98] text-zinc-700 hover:text-zinc-900 border border-zinc-300 font-semibold text-xs cursor-pointer transition-colors disabled:opacity-50"
               >
                 <Wifi className="w-4 h-4 text-emerald-600" />
                 {testingConn ? "Menguji Koneksi..." : "Uji Koneksi LAN"}
@@ -573,7 +568,7 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-[0.98] disabled:opacity-50 text-white font-extrabold text-sm shadow-sm cursor-pointer transition-all disabled:cursor-not-allowed disabled:active:scale-100"
+                className="px-6 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] disabled:opacity-50 text-white font-extrabold text-sm shadow-sm cursor-pointer transition-colors disabled:cursor-not-allowed disabled:active:scale-100"
               >
                 {submitting
                   ? "Menyimpan Konfigurasi..."
@@ -584,7 +579,7 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
         )}
       </main>
 
-      <footer className="max-w-5xl w-full mx-auto flex items-center justify-between text-xs text-zinc-400 border-t border-zinc-200 pt-4">
+      <footer className="max-w-5xl w-full mx-auto flex items-center justify-between text-xs text-ink-muted border-t border-zinc-200 pt-4">
         <span>
           Mudita Mart {APP_VERSION_LABEL} • Dikembangkan oleh{" "}
           <strong className="font-semibold text-zinc-600">BimaDev</strong>

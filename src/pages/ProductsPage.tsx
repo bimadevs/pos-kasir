@@ -1,3 +1,4 @@
+import { ModalDialog } from "../components/layout/ModalDialog";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -106,16 +107,10 @@ export const ProductsPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [loadProducts]);
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && modalOpen && !saving) {
-        setModalOpen(false);
-        setModalError(null);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [modalOpen, saving]);
+  const closeProductDialog = () => {
+    setModalOpen(false);
+    setModalError(null);
+  };
 
   const openCreateModal = () => {
     setEditingProduct(null);
@@ -428,14 +423,14 @@ export const ProductsPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-extrabold text-zinc-900 tracking-tight">
-            Manajemen Katalog Produk &amp; Diskon
+            Katalog produk
           </h1>
           <p className="text-xs text-zinc-500 mt-0.5">
             Kelola SKU, barcode, harga modal (HPP), harga jual, serta diskon per item.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <input
             ref={fileInputRef}
             type="file"
@@ -446,7 +441,7 @@ export const ProductsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => void handleDownloadTemplateExcel()}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-700 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-700 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
             title="Unduh Template Excel 2-Sheet berpetunjuk lengkap"
           >
             <FileSpreadsheet className="w-4 h-4 text-blue-600" />
@@ -455,25 +450,25 @@ export const ProductsPage: React.FC = () => {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-800 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-800 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
             title="Impor file Excel (.xlsx) dengan pratinjau data dan validasi otomatis"
           >
             <Upload className="w-4 h-4 text-teal-600" />
-            Import Excel
+            Impor Excel
           </button>
           <button
             type="button"
             onClick={() => void handleExportExcel()}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-800 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-800 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
             title="Ekspor seluruh katalog produk saat ini ke file Excel (.xlsx)"
           >
             <Download className="w-4 h-4 text-emerald-600" />
-            Export Excel
+            Ekspor Excel
           </button>
           <button
             type="button"
             onClick={openCreateModal}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
           >
             <PackagePlus className="w-4 h-4" />
             + Tambah Produk
@@ -502,23 +497,23 @@ export const ProductsPage: React.FC = () => {
       )}
 
       {/* Quick Filter Cards */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="ops-metrics">
         <button
           type="button"
           onClick={() => setStockFilter("ALL")}
-          className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
+          className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
             stockFilter === "ALL"
               ? "bg-emerald-700 text-white border-emerald-700 shadow-sm"
               : "bg-white text-zinc-800 border-zinc-200/90 hover:border-zinc-300 shadow-2xs"
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider opacity-75">
+            <span className="text-xs font-bold opacity-75">
               Total Katalog
             </span>
             <span className="w-2 h-2 rounded-full bg-zinc-400" />
           </div>
-          <div className="text-2xl font-extrabold font-mono mt-1.5 tabular-nums">
+          <div className="text-lg font-bold font-mono mt-1 tabular-nums">
             {products.length}
           </div>
         </button>
@@ -526,19 +521,19 @@ export const ProductsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setStockFilter("LOW")}
-          className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
+          className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
             stockFilter === "LOW"
               ? "bg-amber-600 text-white border-amber-600 shadow-sm"
               : "bg-white text-zinc-800 border-zinc-200/90 hover:border-zinc-300 shadow-2xs"
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider opacity-75">
+            <span className="text-xs font-bold opacity-75">
               Stok Menipis (1–5)
             </span>
             <span className="w-2 h-2 rounded-full bg-amber-500" />
           </div>
-          <div className="text-2xl font-extrabold font-mono mt-1.5 tabular-nums">
+          <div className="text-lg font-bold font-mono mt-1 tabular-nums">
             {lowCount}
           </div>
         </button>
@@ -546,19 +541,19 @@ export const ProductsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setStockFilter("OUT")}
-          className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
+          className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
             stockFilter === "OUT"
               ? "bg-rose-700 text-white border-rose-700 shadow-sm"
               : "bg-white text-zinc-800 border-zinc-200/90 hover:border-zinc-300 shadow-2xs"
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider opacity-75">
+            <span className="text-xs font-bold opacity-75">
               Stok Habis (0)
             </span>
             <span className="w-2 h-2 rounded-full bg-rose-500" />
           </div>
-          <div className="text-2xl font-extrabold font-mono mt-1.5 tabular-nums">
+          <div className="text-lg font-bold font-mono mt-1 tabular-nums">
             {outCount}
           </div>
         </button>
@@ -566,34 +561,35 @@ export const ProductsPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setStockFilter("PROMO")}
-          className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${
+          className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
             stockFilter === "PROMO"
               ? "bg-emerald-700 text-white border-emerald-700 shadow-sm"
               : "bg-white text-zinc-800 border-zinc-200/90 hover:border-zinc-300 shadow-2xs"
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider opacity-75">
+            <span className="text-xs font-bold opacity-75">
               Produk Diskon Aktif
             </span>
             <span className="w-2 h-2 rounded-full bg-teal-500" />
           </div>
-          <div className="text-2xl font-extrabold font-mono mt-1.5 tabular-nums">
+          <div className="text-lg font-bold font-mono mt-1 tabular-nums">
             {promoCount}
           </div>
         </button>
       </div>
 
       {/* Search & Toggles Bar */}
-      <div className="bg-white p-3.5 rounded-xl border border-zinc-200 flex items-center justify-between gap-4 shadow-2xs">
-        <div className="flex items-center flex-1 bg-zinc-50 border border-zinc-300/80 rounded-xl px-3 py-2 focus-within:ring-2 focus-within:ring-teal-500/20 focus-within:border-teal-600 transition-all">
-          <Search className="w-4 h-4 text-zinc-400 mr-2" />
+      <div className="bg-white p-2 rounded-xl border border-zinc-200 flex flex-wrap items-center justify-between gap-4 shadow-2xs">
+        <div className="flex items-center flex-1 bg-zinc-50 border border-zinc-300/80 rounded-xl px-3 py-2 focus-within:ring-2 focus-within:ring-teal-500/20 focus-within:border-teal-600 transition-colors">
+          <Search className="w-4 h-4 text-ink-muted mr-2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama produk, SKU, atau scan barcode..."
-            className="w-full text-xs font-medium bg-transparent focus:outline-none text-zinc-900 placeholder:text-zinc-400"
+            aria-label="Cari produk"
+            placeholder="Nama produk, SKU, atau barcode"
+            className="w-full text-xs font-medium bg-transparent focus:outline-none text-zinc-900 placeholder:text-ink-muted"
           />
         </div>
 
@@ -604,22 +600,22 @@ export const ProductsPage: React.FC = () => {
             onChange={(e) => setIncludeInactive(e.target.checked)}
             className="rounded border-zinc-300 text-teal-600 focus:ring-teal-500"
           />
-          Tampilkan Produk Nonaktif
+          Tampilkan produk nonaktif
         </label>
       </div>
 
       {/* Product Table */}
-      <div className="bg-white rounded-2xl border border-zinc-200 shadow-2xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-zinc-200 shadow-2xs overflow-x-auto">
         <table className="w-full text-left border-collapse">
-          <thead className="bg-zinc-50 border-b border-zinc-200 text-[11px] font-bold uppercase tracking-wider text-zinc-600">
+          <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-bold text-zinc-600">
             <tr>
               <th className="py-3 px-4">SKU / Barcode</th>
-              <th className="py-3 px-4">Nama Produk &amp; Kategori</th>
+              <th className="py-3 px-4">Produk dan kategori</th>
               <th className="py-3 px-4 text-right">HPP (Modal)</th>
-              <th className="py-3 px-4 text-right">Harga Jual</th>
+              <th className="py-3 px-4 text-right">Harga jual</th>
               <th className="py-3 px-4 text-right">Diskon</th>
-              <th className="py-3 px-4 text-right">Harga Efektif</th>
-              <th className="py-3 px-4 text-center">Stok</th>
+              <th className="py-3 px-4 text-right">Harga akhir</th>
+              <th className="py-3 px-4 text-right">Stok</th>
               <th className="py-3 px-4 text-center">Aksi</th>
             </tr>
           </thead>
@@ -658,7 +654,7 @@ export const ProductsPage: React.FC = () => {
                       <div className="font-bold text-zinc-800">
                         {product.sku}
                       </div>
-                      <div className="text-[11px] text-zinc-500">
+                      <div className="text-xs text-zinc-500">
                         {product.barcode || "Tanpa Barcode"}
                       </div>
                     </td>
@@ -666,7 +662,7 @@ export const ProductsPage: React.FC = () => {
                       <div className="font-bold text-zinc-900 text-sm">
                         {product.name}
                       </div>
-                      <div className="text-[11px] text-zinc-500">
+                      <div className="text-xs text-zinc-500">
                         Kategori: {product.category_name || "Umum"} • Satuan:{" "}
                         {product.unit}
                         {!product.is_active && (
@@ -695,7 +691,7 @@ export const ProductsPage: React.FC = () => {
                             : `-${formatRupiah(unitDisc)}`}
                         </span>
                       ) : (
-                        <span className="text-zinc-400">-</span>
+                        <span className="text-ink-muted">-</span>
                       )}
                     </td>
                     <td className="py-3 px-4 text-right font-mono font-bold text-zinc-900 tabular-nums">
@@ -731,7 +727,7 @@ export const ProductsPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => void handleDeactivate(product)}
-                            className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg text-ink-muted hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                             title="Nonaktifkan Produk"
                           >
                             <PowerOff className="w-4 h-4" />
@@ -749,17 +745,10 @@ export const ProductsPage: React.FC = () => {
 
       {/* Add / Edit Product Modal */}
       {modalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/40 backdrop-blur-xs p-4 overflow-y-auto animate-in fade-in duration-150"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !saving) {
-              setModalOpen(false);
-              setModalError(null);
-            }
-          }}
-        >
+        <ModalDialog aria-label={editingProduct ? "Edit produk" : "Tambah produk"} onDismiss={saving ? undefined : closeProductDialog}
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !saving) closeProductDialog();
+          }}>
           <div
             className="bg-white rounded-2xl shadow-2xl border border-zinc-200/80 w-full max-w-xl overflow-hidden my-auto"
             onClick={(e) => e.stopPropagation()}
@@ -789,7 +778,7 @@ export const ProductsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveModalTab("BASIC")}
-                className={`pb-2.5 px-3.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+                className={`pb-2.5 px-3.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
                   activeModalTab === "BASIC"
                     ? "border-teal-600 text-teal-700 bg-white rounded-t-lg border-t border-x border-zinc-200 -mb-px"
                     : "border-transparent text-zinc-500 hover:text-zinc-800"
@@ -800,7 +789,7 @@ export const ProductsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveModalTab("TIERS")}
-                className={`pb-2.5 px-3.5 text-xs font-bold border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`pb-2.5 px-3.5 text-xs font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-1.5 ${
                   activeModalTab === "TIERS"
                     ? "border-teal-600 text-teal-700 bg-white rounded-t-lg border-t border-x border-zinc-200 -mb-px"
                     : "border-transparent text-zinc-500 hover:text-zinc-800"
@@ -809,7 +798,7 @@ export const ProductsPage: React.FC = () => {
                 <Layers className="w-3.5 h-3.5" />
                 Harga Grosir / Bertingkat
                 {formPriceTiers.length > 0 && (
-                  <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-teal-100 text-teal-800 font-extrabold">
+                  <span className="ml-1 px-1.5 py-0.2 rounded-full text-xs bg-teal-100 text-teal-800 font-extrabold">
                     {formPriceTiers.length}
                   </span>
                 )}
@@ -829,7 +818,7 @@ export const ProductsPage: React.FC = () => {
                   <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                      <h4 className="font-bold text-xs text-rose-950 uppercase tracking-wider">
+                      <h4 className="font-bold text-xs text-rose-950">
                         Gagal Menyimpan Data Produk
                       </h4>
                       <button
@@ -860,7 +849,7 @@ export const ProductsPage: React.FC = () => {
                         Tier harga grosir otomatis aktif di Kasir saat kuantitas pembelian produk mencapai batas minimal.
                         Harga grosir menggantikan diskon reguler demi menjaga batas keuntungan toko.
                       </div>
-                      <div className="mt-2 text-[11px] font-mono font-semibold text-teal-900 bg-white/70 px-2 py-1 rounded border border-teal-200 inline-block">
+                      <div className="mt-2 text-xs font-mono font-semibold text-teal-900 bg-white/70 px-2 py-1 rounded border border-teal-200 inline-block">
                         Harga Normal: {formatRupiah(parseInt(formSellingPrice, 10) || 0)} • HPP Modal: {formatRupiah(parseInt(formCostPrice, 10) || 0)}
                       </div>
                     </div>
@@ -872,14 +861,14 @@ export const ProductsPage: React.FC = () => {
                       <p className="text-xs font-semibold text-zinc-600">
                         Belum ada aturan harga grosir untuk produk ini.
                       </p>
-                      <p className="text-[11px] text-zinc-400 mt-1">
+                      <p className="text-xs text-ink-muted mt-1">
                         Tambahkan tier harga untuk memberikan potongan bagi pelanggan yang membeli dalam jumlah banyak (misal: beli 3, 6, atau 12 pcs).
                       </p>
                     </div>
                   ) : (
                     <div className="border border-zinc-200 rounded-xl overflow-hidden">
                       <table className="w-full text-left text-xs">
-                        <thead className="bg-zinc-50 border-b border-zinc-200 text-[10px] font-bold uppercase tracking-wider text-zinc-600">
+                        <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-bold text-zinc-600">
                           <tr>
                             <th className="py-2.5 px-3">Beli Min. Qty</th>
                             <th className="py-2.5 px-3">Harga Grosir / Pcs</th>
@@ -916,7 +905,7 @@ export const ProductsPage: React.FC = () => {
                                 </td>
                                 <td className="py-2 px-3">
                                   <div className="flex items-center gap-1">
-                                    <span className="text-zinc-400 font-mono text-[11px]">Rp</span>
+                                    <span className="text-ink-muted font-mono text-xs">Rp</span>
                                     <input
                                       type="number"
                                       min={1}
@@ -949,7 +938,7 @@ export const ProductsPage: React.FC = () => {
                                         formPriceTiers.filter((_, i) => i !== idx)
                                       );
                                     }}
-                                    className="p-1 rounded text-zinc-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                                    className="p-1 rounded text-ink-muted hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                                     title="Hapus baris tier"
                                   >
                                     <Trash2 className="w-4 h-4" />
@@ -989,7 +978,7 @@ export const ProductsPage: React.FC = () => {
                 <>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                      <label className="block font-bold text-zinc-600 mb-1">
                         Kode SKU *
                       </label>
                       <input
@@ -997,17 +986,17 @@ export const ProductsPage: React.FC = () => {
                         required
                         value={formSku}
                         onChange={(e) => setFormSku(e.target.value)}
-                        className="w-full px-3 py-2 font-mono border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+                        className="w-full px-3 py-2 font-mono border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
                       />
                     </div>
                     <div>
-                      <label htmlFor="product-barcode" className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                      <label htmlFor="product-barcode" className="block font-bold text-zinc-600 mb-1">
                         Kode Barcode (EAN/UPC)
                       </label>
                       <input
                         id="product-barcode"
                         type="text"
-                        autoFocus={!editingProduct}
+                        data-dialog-focus={!editingProduct ? "" : undefined}
                         value={formBarcode}
                         onChange={(e) => setFormBarcode(e.target.value)}
                         onKeyDown={(e) => {
@@ -1017,14 +1006,14 @@ export const ProductsPage: React.FC = () => {
                           }
                         }}
                         placeholder="Scan atau ketik barcode..."
-                        className="w-full px-3 py-2 font-mono border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all placeholder:text-zinc-400"
+                        className="w-full px-3 py-2 font-mono border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors placeholder:text-ink-muted"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-4 gap-3">
                     <div className="col-span-2">
-                      <label htmlFor="product-name" className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                      <label htmlFor="product-name" className="block font-bold text-zinc-600 mb-1">
                         Nama Produk *
                       </label>
                       <input
@@ -1035,11 +1024,11 @@ export const ProductsPage: React.FC = () => {
                         value={formName}
                         onChange={(e) => setFormName(e.target.value)}
                         placeholder="Contoh: Indomie Goreng 85g"
-                        className="w-full px-3 py-2 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all placeholder:text-zinc-400"
+                        className="w-full px-3 py-2 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors placeholder:text-ink-muted"
                       />
                     </div>
                     <div>
-                      <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                      <label className="block font-bold text-zinc-600 mb-1">
                         Kategori
                       </label>
                       <input
@@ -1047,11 +1036,11 @@ export const ProductsPage: React.FC = () => {
                         value={formCategory}
                         onChange={(e) => setFormCategory(e.target.value)}
                         placeholder="Makanan / Minuman"
-                        className="w-full px-3 py-2 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all placeholder:text-zinc-400"
+                        className="w-full px-3 py-2 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors placeholder:text-ink-muted"
                       />
                     </div>
                     <div>
-                      <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                      <label className="block font-bold text-zinc-600 mb-1">
                         Satuan
                       </label>
                       <input
@@ -1059,14 +1048,14 @@ export const ProductsPage: React.FC = () => {
                         value={formUnit}
                         onChange={(e) => setFormUnit(e.target.value)}
                         placeholder="pcs / btl / bks"
-                        className="w-full px-3 py-2 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all placeholder:text-zinc-400"
+                        className="w-full px-3 py-2 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors placeholder:text-ink-muted"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                      <label className="block font-bold text-zinc-600 mb-1">
                         Harga Modal / HPP (Rp) *
                       </label>
                       <input
@@ -1075,16 +1064,16 @@ export const ProductsPage: React.FC = () => {
                         required
                         value={formCostPrice}
                         onChange={(e) => setFormCostPrice(e.target.value)}
-                        className="w-full px-3 py-2 font-mono font-bold border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+                        className="w-full px-3 py-2 font-mono font-bold border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
                       />
                     </div>
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="block font-bold uppercase tracking-wider text-zinc-600">
+                        <label className="block font-bold text-zinc-600">
                           Harga Jual Normal (Rp) *
                         </label>
                         {!canManageProductPrices && (
-                          <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                          <span className="text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
                             Dikelola Admin
                           </span>
                         )}
@@ -1096,7 +1085,7 @@ export const ProductsPage: React.FC = () => {
                         disabled={!canManageProductPrices}
                         value={formSellingPrice}
                         onChange={(e) => setFormSellingPrice(e.target.value)}
-                        className="w-full px-3 py-2 font-mono font-bold border border-zinc-300 rounded-xl disabled:bg-zinc-100 disabled:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+                        className="w-full px-3 py-2 font-mono font-bold border border-zinc-300 rounded-xl disabled:bg-zinc-100 disabled:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
                       />
                     </div>
                   </div>
@@ -1104,11 +1093,11 @@ export const ProductsPage: React.FC = () => {
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="block font-bold uppercase tracking-wider text-zinc-600">
+                        <label className="block font-bold text-zinc-600">
                           Tipe Diskon Produk
                         </label>
                         {!canManageProductPrices && (
-                          <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                          <span className="text-xs font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
                             Dikelola Admin
                           </span>
                         )}
@@ -1119,7 +1108,7 @@ export const ProductsPage: React.FC = () => {
                         onChange={(e) =>
                           setFormDiscountType(e.target.value as DiscountType)
                         }
-                        className="w-full px-3 py-2 border border-zinc-300 rounded-xl bg-white disabled:bg-zinc-100 disabled:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+                        className="w-full px-3 py-2 border border-zinc-300 rounded-xl bg-white disabled:bg-zinc-100 disabled:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
                       >
                         <option value="NONE">Tanpa Diskon (NONE)</option>
                         <option value="NOMINAL">
@@ -1130,7 +1119,7 @@ export const ProductsPage: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                      <label className="block font-bold text-zinc-600 mb-1">
                         Nilai Diskon{" "}
                         {formDiscountType === "PERCENT" ? "(0–100%)" : "(Rp)"}
                       </label>
@@ -1143,14 +1132,14 @@ export const ProductsPage: React.FC = () => {
                           formDiscountType === "NONE" ? "0" : formDiscountValue
                         }
                         onChange={(e) => setFormDiscountValue(e.target.value)}
-                        className="w-full px-3 py-2 font-mono font-bold border border-zinc-300 rounded-xl disabled:bg-zinc-100 disabled:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+                        className="w-full px-3 py-2 font-mono font-bold border border-zinc-300 rounded-xl disabled:bg-zinc-100 disabled:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
                       />
                     </div>
                   </div>
 
                   {!editingProduct ? (
                     <div>
-                      <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                      <label className="block font-bold text-zinc-600 mb-1">
                         Stok Awal *
                       </label>
                       <input
@@ -1159,7 +1148,7 @@ export const ProductsPage: React.FC = () => {
                         required
                         value={formInitialStock}
                         onChange={(e) => setFormInitialStock(e.target.value)}
-                        className="w-full px-3 py-2 font-mono font-bold border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+                        className="w-full px-3 py-2 font-mono font-bold border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
                       />
                     </div>
                   ) : (
@@ -1186,7 +1175,7 @@ export const ProductsPage: React.FC = () => {
                   {/* Live Price & Margin Preview */}
                   <div className="bg-emerald-50/90 text-emerald-950 rounded-xl p-3.5 flex items-center justify-between border-2 border-emerald-500/80 shadow-xs">
                     <div>
-                      <div className="text-[10px] uppercase tracking-wider font-bold text-emerald-800">
+                      <div className="text-xs font-bold text-emerald-800">
                         Harga Jual Efektif (Setelah Diskon)
                       </div>
                       <div className="text-lg font-extrabold font-mono text-emerald-950 tabular-nums">
@@ -1194,7 +1183,7 @@ export const ProductsPage: React.FC = () => {
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="text-[10px] uppercase tracking-wider font-bold text-emerald-800">
+                      <div className="text-xs font-bold text-emerald-800">
                         Estimasi Margin Laba / {formUnit || "pcs"}
                       </div>
                       <div
@@ -1219,21 +1208,21 @@ export const ProductsPage: React.FC = () => {
                     setModalError(null);
                   }}
                   disabled={saving}
-                  className="px-4 py-2.5 rounded-xl border border-zinc-300 font-bold text-zinc-700 hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] transition-all cursor-pointer text-xs shadow-2xs disabled:opacity-50"
+                  className="px-4 py-2.5 rounded-xl border border-zinc-300 font-bold text-zinc-700 hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] transition-colors cursor-pointer text-xs shadow-2xs disabled:opacity-50"
                 >
                   Batal (Esc)
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white font-bold transition-all cursor-pointer shadow-xs disabled:bg-zinc-300 disabled:cursor-not-allowed text-xs"
+                  className="px-5 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white font-bold transition-colors cursor-pointer shadow-xs disabled:bg-zinc-300 disabled:cursor-not-allowed text-xs"
                 >
                   {saving ? "Menyimpan..." : "Simpan Produk"}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </ModalDialog>
       )}
 
       {/* Modal Pratinjau Impor Excel */}

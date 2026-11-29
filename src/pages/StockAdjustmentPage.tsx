@@ -1,3 +1,4 @@
+import { ModalDialog } from "../components/layout/ModalDialog";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
@@ -208,6 +209,11 @@ export const StockAdjustmentPage: React.FC = () => {
     }
   };
 
+  const closeApproval = () => {
+    setModalAction(null);
+    setSelectedReq(null);
+  };
+
   return (
     <div className="flex-1 overflow-y-auto p-6 bg-zinc-100/70 space-y-5">
       <div className="flex items-center justify-between">
@@ -222,7 +228,7 @@ export const StockAdjustmentPage: React.FC = () => {
         <button
           type="button"
           onClick={() => void loadData()}
-          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-xs font-bold text-zinc-700 shadow-2xs transition-all cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-xs font-bold text-zinc-700 shadow-2xs transition-colors cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           Muat Ulang
@@ -240,7 +246,7 @@ export const StockAdjustmentPage: React.FC = () => {
           }`}
         >
           {feedback.type === "warning" ? (
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-ink-warning shrink-0" />
           ) : feedback.type === "success" ? (
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           ) : (
@@ -255,32 +261,32 @@ export const StockAdjustmentPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setActiveTab("AD_HOC")}
-          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
             activeTab === "AD_HOC"
               ? "border-teal-600 text-teal-700 bg-white rounded-t-xl border-t border-x border-zinc-200 -mb-px shadow-2xs"
               : "border-transparent text-zinc-500 hover:text-zinc-800"
           }`}
         >
           <PackageCheck className="w-4 h-4" />
-          Koreksi Stok Ad-Hoc
+          Penyesuaian stok
         </button>
         <button
           type="button"
           onClick={() => setActiveTab("MASS_OPNAME")}
-          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+          className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
             activeTab === "MASS_OPNAME"
               ? "border-teal-600 text-teal-700 bg-white rounded-t-xl border-t border-x border-zinc-200 -mb-px shadow-2xs"
               : "border-transparent text-zinc-500 hover:text-zinc-800"
           }`}
         >
           <FileCheck className="w-4 h-4" />
-          Audit Opname Fisik Massal
+          Hitung stok fisik
         </button>
         {isAdmin && (
           <button
             type="button"
             onClick={() => setActiveTab("APPROVALS")}
-            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
               activeTab === "APPROVALS"
                 ? "border-teal-600 text-teal-700 bg-white rounded-t-xl border-t border-x border-zinc-200 -mb-px shadow-2xs"
                 : "border-transparent text-zinc-500 hover:text-zinc-800"
@@ -289,7 +295,7 @@ export const StockAdjustmentPage: React.FC = () => {
             <ShieldCheck className="w-4 h-4 text-teal-600" />
             Antrean Persetujuan
             {pendingRequests.length > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] bg-rose-600 text-white font-extrabold animate-pulse">
+              <span className="px-2 py-0.5 rounded-full text-xs bg-rose-600 text-white font-extrabold animate-pulse">
                 {pendingRequests.length}
               </span>
             )}
@@ -334,13 +340,13 @@ export const StockAdjustmentPage: React.FC = () => {
                 {pendingRequests.map((req) => (
                   <div
                     key={req.id}
-                    className="p-4 rounded-xl border border-zinc-200 bg-white hover:border-zinc-300 transition-all shadow-2xs"
+                    className="p-4 rounded-xl border border-zinc-200 bg-white hover:border-zinc-300 transition-colors shadow-2xs"
                   >
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
                           <span
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                            className={`px-2 py-0.5 rounded-md text-xs font-bold ${
                               req.adjustment_type === "RESTOCK"
                                 ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
                                 : req.adjustment_type === "CORRECTION"
@@ -360,7 +366,7 @@ export const StockAdjustmentPage: React.FC = () => {
 
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-xs bg-zinc-50 p-3 rounded-lg border border-zinc-150">
                           <div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                            <span className="text-xs font-bold text-ink-muted block">
                               Perubahan Qty
                             </span>
                             <span
@@ -376,7 +382,7 @@ export const StockAdjustmentPage: React.FC = () => {
                             </span>
                           </div>
                           <div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                            <span className="text-xs font-bold text-ink-muted block">
                               Estimasi Nilai HPP
                             </span>
                             <span className="font-mono font-bold text-sm text-zinc-800">
@@ -384,7 +390,7 @@ export const StockAdjustmentPage: React.FC = () => {
                             </span>
                           </div>
                           <div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                            <span className="text-xs font-bold text-ink-muted block">
                               Selisih Persen
                             </span>
                             <span
@@ -398,7 +404,7 @@ export const StockAdjustmentPage: React.FC = () => {
                             </span>
                           </div>
                           <div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                            <span className="text-xs font-bold text-ink-muted block">
                               Pemohon & Terminal
                             </span>
                             <span className="text-zinc-700 font-medium truncate block">
@@ -412,7 +418,7 @@ export const StockAdjustmentPage: React.FC = () => {
                             Alasan:
                           </span>
                           <span className="italic">{req.reason || "-"}</span>
-                          <span className="text-[11px] text-zinc-400 ml-auto shrink-0 flex items-center gap-1">
+                          <span className="text-xs text-ink-muted ml-auto shrink-0 flex items-center gap-1">
                             <Clock className="w-3 h-3" />
                             {formatDateTimeId(req.created_at)}
                           </span>
@@ -429,7 +435,7 @@ export const StockAdjustmentPage: React.FC = () => {
                             setRejectReason("");
                             setModalError(null);
                           }}
-                          className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white font-bold text-xs shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
+                          className="px-4 py-2 rounded-xl bg-action hover:bg-teal-700 active:bg-teal-800 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer flex items-center gap-1.5"
                         >
                           <ShieldCheck className="w-3.5 h-3.5" />
                           Setujui
@@ -443,7 +449,7 @@ export const StockAdjustmentPage: React.FC = () => {
                             setRejectReason("");
                             setModalError(null);
                           }}
-                          className="px-4 py-2 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5"
+                          className="px-4 py-2 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold text-xs transition-colors cursor-pointer flex items-center gap-1.5"
                         >
                           <XCircle className="w-3.5 h-3.5" />
                           Tolak
@@ -457,7 +463,7 @@ export const StockAdjustmentPage: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-12 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Form Card (4 cols) */}
         <div className="col-span-4 bg-white rounded-2xl border border-zinc-200 shadow-2xs p-5 h-fit">
           <div className="flex items-center gap-2 pb-3 mb-4 border-b border-zinc-200">
@@ -472,13 +478,13 @@ export const StockAdjustmentPage: React.FC = () => {
             className="space-y-4 text-xs"
           >
             <div>
-              <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+              <label className="block font-bold text-zinc-600 mb-1">
                 Pilih Produk *
               </label>
               <select
                 value={selectedProductId}
                 onChange={(e) => setSelectedProductId(e.target.value)}
-                className="w-full px-3 py-2.5 border border-zinc-300 rounded-xl bg-white text-zinc-900 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+                className="w-full px-3 py-2.5 border border-zinc-300 rounded-xl bg-white text-zinc-900 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
               >
                 {products.map((prod) => (
                   <option key={prod.id} value={prod.id}>
@@ -489,7 +495,7 @@ export const StockAdjustmentPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+              <label className="block font-bold text-zinc-600 mb-1">
                 Jenis Penyesuaian *
               </label>
               <select
@@ -497,7 +503,7 @@ export const StockAdjustmentPage: React.FC = () => {
                 onChange={(e) =>
                   setAdjustmentType(e.target.value as AdjustmentType)
                 }
-                className="w-full px-3 py-2.5 border border-zinc-300 rounded-xl bg-white text-zinc-900 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+                className="w-full px-3 py-2.5 border border-zinc-300 rounded-xl bg-white text-zinc-900 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
               >
                 <option value="RESTOCK">
                   RESTOCK — Barang Masuk / Kulakan (+)
@@ -516,14 +522,14 @@ export const StockAdjustmentPage: React.FC = () => {
 
             {adjustmentType === "CORRECTION" && (
               <div>
-                <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                <label className="block font-bold text-zinc-600 mb-1">
                   Arah Koreksi Opname
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setCorrectionDirection("ADD")}
-                    className={`py-2 rounded-xl font-bold border transition-all cursor-pointer active:scale-[0.98] ${
+                    className={`py-2 rounded-xl font-bold border transition-colors cursor-pointer active:scale-[0.98] ${
                       correctionDirection === "ADD"
                         ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
                         : "bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100"
@@ -534,7 +540,7 @@ export const StockAdjustmentPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setCorrectionDirection("SUB")}
-                    className={`py-2 rounded-xl font-bold border transition-all cursor-pointer active:scale-[0.98] ${
+                    className={`py-2 rounded-xl font-bold border transition-colors cursor-pointer active:scale-[0.98] ${
                       correctionDirection === "SUB"
                         ? "bg-rose-600 text-white border-rose-600 shadow-xs"
                         : "bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100"
@@ -547,8 +553,8 @@ export const StockAdjustmentPage: React.FC = () => {
             )}
 
             <div>
-              <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
-                Jumlah Unit (Qty) *
+              <label className="block font-bold text-zinc-600 mb-1">
+                Jumlah unit *
               </label>
               <input
                 type="number"
@@ -556,12 +562,12 @@ export const StockAdjustmentPage: React.FC = () => {
                 required
                 value={qtyMagnitude}
                 onChange={(e) => setQtyMagnitude(e.target.value)}
-                className="w-full px-3 py-2.5 font-mono font-bold text-sm border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+                className="w-full px-3 py-2.5 font-mono font-bold text-sm border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
               />
             </div>
 
             <div>
-              <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+              <label className="block font-bold text-zinc-600 mb-1">
                 Catatan / Keterangan Audit *
               </label>
               <input
@@ -570,15 +576,15 @@ export const StockAdjustmentPage: React.FC = () => {
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Contoh: Nota Supplier PT Indofood #8821"
-                className="w-full px-3 py-2.5 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all placeholder:text-zinc-400"
+                className="w-full px-3 py-2.5 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors placeholder:text-ink-muted"
               />
             </div>
 
             {/* Live Stock Preview Box */}
             <div className="bg-emerald-50/90 text-emerald-950 rounded-xl p-4 flex items-center justify-between border-2 border-emerald-500/80 shadow-xs">
               <div>
-                <div className="text-[10px] uppercase font-bold text-emerald-800">
-                  Stok Awal
+                <div className="text-xs font-bold text-emerald-800">
+                  Stok sistem
                 </div>
                 <div className="text-lg font-mono font-bold tabular-nums text-emerald-950">
                   {stockBefore}
@@ -597,8 +603,8 @@ export const StockAdjustmentPage: React.FC = () => {
                 <ArrowRight className="w-4 h-4 text-emerald-600" />
               </div>
               <div className="text-right">
-                <div className="text-[10px] uppercase font-bold text-emerald-800">
-                  Stok Akhir
+                <div className="text-xs font-bold text-emerald-800">
+                  Stok setelah penyesuaian
                 </div>
                 <div
                   className={`text-xl font-mono font-extrabold tabular-nums ${
@@ -613,7 +619,7 @@ export const StockAdjustmentPage: React.FC = () => {
             <button
               type="submit"
               disabled={submitting || stockAfter < 0}
-              className="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] disabled:bg-zinc-200 disabled:text-zinc-400 text-white font-bold text-xs tracking-wide transition-all cursor-pointer shadow-xs disabled:cursor-not-allowed disabled:active:scale-100"
+              className="w-full py-3 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] disabled:bg-zinc-200 disabled:text-ink-muted text-white font-bold text-xs tracking-wide transition-colors cursor-pointer shadow-xs disabled:cursor-not-allowed disabled:active:scale-100"
             >
               {submitting ? "Menyimpan..." : "Simpan Mutasi Stok"}
             </button>
@@ -633,13 +639,13 @@ export const StockAdjustmentPage: React.FC = () => {
 
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
-              <thead className="bg-zinc-50 border-b border-zinc-200 text-[11px] font-bold uppercase tracking-wider text-zinc-600">
+              <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-bold text-zinc-600">
                 <tr>
                   <th className="py-3 px-4">Waktu</th>
                   <th className="py-3 px-4">Produk</th>
                   <th className="py-3 px-4">Jenis</th>
                   <th className="py-3 px-4 text-right">Perubahan</th>
-                  <th className="py-3 px-4 text-right">Stok Akhir</th>
+                  <th className="py-3 px-4 text-right">Stok setelah penyesuaian</th>
                   <th className="py-3 px-4">Catatan &amp; Admin</th>
                 </tr>
               </thead>
@@ -666,13 +672,13 @@ export const StockAdjustmentPage: React.FC = () => {
                         <div className="font-bold text-zinc-900">
                           {adj.product_name}
                         </div>
-                        <div className="font-mono text-[11px] text-zinc-500">
+                        <div className="font-mono text-xs text-zinc-500">
                           {adj.product_sku}
                         </div>
                       </td>
                       <td className="py-3 px-4">
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                          className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                             adj.adjustment_type === "RESTOCK"
                               ? "bg-emerald-50 text-emerald-800 border border-emerald-200/60"
                               : adj.adjustment_type === "CORRECTION"
@@ -695,7 +701,7 @@ export const StockAdjustmentPage: React.FC = () => {
                           : adj.quantity_delta}
                       </td>
                       <td className="py-3 px-4 text-right font-mono text-zinc-800 tabular-nums">
-                        <span className="text-zinc-400">
+                        <span className="text-ink-muted">
                           {adj.stock_before} →{" "}
                         </span>
                         <strong>{adj.stock_after}</strong>
@@ -704,7 +710,7 @@ export const StockAdjustmentPage: React.FC = () => {
                         <div className="text-zinc-800 font-medium">
                           {adj.note || "-"}
                         </div>
-                        <div className="text-[11px] text-zinc-500">
+                        <div className="text-xs text-zinc-500">
                           Oleh: {adj.user_name} ({adj.terminal_name})
                         </div>
                       </td>
@@ -720,7 +726,7 @@ export const StockAdjustmentPage: React.FC = () => {
 
       {/* Modal Otorisasi PIN Admin untuk Approval / Rejection */}
       {modalAction && selectedReq && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <ModalDialog aria-label="Otorisasi penyesuaian stok" onDismiss={actionLoading ? undefined : closeApproval}>
           <div className="bg-white rounded-2xl border border-zinc-200 shadow-xl max-w-md w-full p-6 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-zinc-200">
               <div className="flex items-center gap-2">
@@ -737,11 +743,8 @@ export const StockAdjustmentPage: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setModalAction(null);
-                  setSelectedReq(null);
-                }}
-                className="text-zinc-400 hover:text-zinc-700 p-1 rounded-lg"
+                onClick={closeApproval}
+                className="text-ink-muted hover:text-zinc-700 p-1 rounded-lg"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -759,12 +762,12 @@ export const StockAdjustmentPage: React.FC = () => {
                 <div className="font-bold text-zinc-900 text-sm">
                   {selectedReq.product_name}
                 </div>
-                <div className="text-zinc-500 font-mono text-[11px]">
+                <div className="text-zinc-500 font-mono text-xs">
                   SKU: {selectedReq.product_sku} • Pemohon: @{selectedReq.requested_by_name}
                 </div>
                 <div className="pt-2 mt-2 border-t border-zinc-200 grid grid-cols-2 gap-2 font-mono">
                   <div>
-                    <span className="text-zinc-400 block text-[10px]">Delta Qty</span>
+                    <span className="text-ink-muted block text-xs">Delta Qty</span>
                     <span
                       className={`font-bold ${
                         selectedReq.quantity_delta >= 0
@@ -778,7 +781,7 @@ export const StockAdjustmentPage: React.FC = () => {
                     </span>
                   </div>
                   <div>
-                    <span className="text-zinc-400 block text-[10px]">Estimasi Nilai HPP</span>
+                    <span className="text-ink-muted block text-xs">Estimasi Nilai HPP</span>
                     <span className="font-bold text-zinc-900">
                       {formatRupiah(selectedReq.total_estimated_value)}
                     </span>
@@ -788,7 +791,7 @@ export const StockAdjustmentPage: React.FC = () => {
 
               {modalAction === "REJECT" && (
                 <div>
-                  <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                  <label className="block font-bold text-zinc-600 mb-1">
                     Alasan Penolakan *
                   </label>
                   <textarea
@@ -803,7 +806,7 @@ export const StockAdjustmentPage: React.FC = () => {
               )}
 
               <div>
-                <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1 flex items-center gap-1.5">
+                <label className="block font-bold text-zinc-600 mb-1 flex items-center gap-1.5">
                   <KeyRound className="w-3.5 h-3.5 text-zinc-500" />
                   PIN Administrator (6 Digit) *
                 </label>
@@ -811,7 +814,7 @@ export const StockAdjustmentPage: React.FC = () => {
                   type="password"
                   maxLength={6}
                   required
-                  autoFocus
+                  data-dialog-focus
                   value={adminPin}
                   onChange={(e) => setAdminPin(e.target.value.replace(/\D/g, ""))}
                   placeholder="••••••"
@@ -822,10 +825,7 @@ export const StockAdjustmentPage: React.FC = () => {
               <div className="flex gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setModalAction(null);
-                    setSelectedReq(null);
-                  }}
+                  onClick={closeApproval}
                   className="flex-1 py-2.5 px-4 rounded-xl border border-zinc-300 hover:bg-zinc-50 font-bold text-zinc-700 cursor-pointer"
                 >
                   Batal
@@ -833,7 +833,7 @@ export const StockAdjustmentPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={actionLoading || adminPin.length !== 6}
-                  className={`flex-1 py-2.5 px-4 rounded-xl text-white font-bold cursor-pointer transition-all disabled:opacity-50 ${
+                  className={`flex-1 py-2.5 px-4 rounded-xl text-white font-bold cursor-pointer transition-colors disabled:opacity-50 ${
                     modalAction === "APPROVE"
                       ? "bg-teal-600 hover:bg-teal-700"
                       : "bg-rose-600 hover:bg-rose-700"
@@ -848,7 +848,7 @@ export const StockAdjustmentPage: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
+        </ModalDialog>
       )}
     </div>
   );

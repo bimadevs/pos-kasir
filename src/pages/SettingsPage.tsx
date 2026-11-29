@@ -136,7 +136,7 @@ export const SettingsPage: React.FC = () => {
             status_label:
               name === VIRTUAL_PRINTER_NAME
                 ? "Mode Simulasi (Layar)"
-                : "Terdeteksi di Spooler",
+                : "Terdeteksi di Windows",
           }))
         );
       } catch (err) {
@@ -416,7 +416,7 @@ export const SettingsPage: React.FC = () => {
           is_online: false,
           is_default: false,
           is_virtual: candidate === VIRTUAL_PRINTER_NAME,
-          status_label: "Tidak Terdeteksi di Spooler",
+          status_label: "Printer belum terdeteksi",
         });
       }
     }
@@ -433,7 +433,7 @@ export const SettingsPage: React.FC = () => {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-extrabold text-zinc-900 tracking-tight">
-            Pengaturan Perangkat, Toko &amp; Pemeliharaan Sistem
+            Pengaturan terminal
           </h1>
           <p className="text-xs text-zinc-500 mt-0.5">
             Konfigurasi printer thermal ESC/POS lokal, laci uang RJ11, jaringan LAN, serta Backup/Restore SQLite.
@@ -443,7 +443,7 @@ export const SettingsPage: React.FC = () => {
           <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 font-mono text-xs font-bold border border-emerald-300 shadow-2xs">
             Mudita Mart {APP_VERSION_LABEL}
           </span>
-          <div className="text-[11px] text-zinc-500 mt-1 font-medium">
+          <div className="text-xs text-zinc-500 mt-1 font-medium">
             Dikembangkan oleh <strong className="font-semibold text-zinc-700">BimaDev</strong>
           </div>
         </div>
@@ -484,16 +484,16 @@ export const SettingsPage: React.FC = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Card 1: Local Printer & Cash Drawer Configuration (6 cols) */}
-        <div className="col-span-6 bg-white rounded-2xl border border-zinc-200 shadow-2xs p-5 space-y-4">
+        <div className="lg:col-span-6 bg-white rounded-2xl border border-zinc-200 shadow-2xs p-5 space-y-4">
           <div className="flex items-center gap-2.5 pb-3 border-b border-zinc-200">
             <Printer className="w-5 h-5 text-teal-600" />
             <div>
               <h2 className="font-bold text-sm text-zinc-900">
-                Printer Struk Thermal &amp; Laci Kasir (Terminal Lokal)
+                Printer struk dan laci kasir
               </h2>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-xs text-zinc-500">
                 Berlaku khusus pada PC terminal ini ({cfg?.terminal_name}).
               </p>
             </div>
@@ -505,15 +505,15 @@ export const SettingsPage: React.FC = () => {
           >
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="thermal-printer" className="block font-bold uppercase tracking-wider text-zinc-600">
-                  Pilih Printer Thermal (Win32 Spooler / Simulasi)
+                <label htmlFor="thermal-printer" className="block font-bold text-zinc-600">
+                  Pilih printer struk
                 </label>
                 <button
                   type="button"
                   onClick={() => void refreshPrinterList(true)}
                   disabled={refreshingPrinters}
-                  title="Pindai ulang daftar printer dan status Online/Offline di Windows Spooler"
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors cursor-pointer disabled:opacity-50"
+                  title="Perbarui daftar printer dan status dari Windows"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw
                     className={`w-3 h-3 ${refreshingPrinters ? "animate-spin" : ""}`}
@@ -525,7 +525,7 @@ export const SettingsPage: React.FC = () => {
                 id="thermal-printer"
                 value={printerName}
                 onChange={(e) => setPrinterName(e.target.value)}
-                className="w-full px-3.5 py-2.5 border border-zinc-300 rounded-xl bg-white text-zinc-900 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+                className="w-full px-3.5 py-2.5 border border-zinc-300 rounded-xl bg-white text-zinc-900 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
               >
                 {effectivePrinters.map((p) => (
                   <option key={p.name} value={p.name}>
@@ -535,7 +535,7 @@ export const SettingsPage: React.FC = () => {
               </select>
 
               {selectedPrinterInfo && (
-                <div className="mt-2 px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="mt-2 px-3 py-2 rounded-xl bg-zinc-50 border border-zinc-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {selectedPrinterInfo.is_virtual ? (
                       <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
@@ -576,7 +576,7 @@ export const SettingsPage: React.FC = () => {
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                        Belum Disimpan — Klik &ldquo;Simpan Printer&rdquo;
+                        Belum Disimpan — Klik &ldquo;Simpan pengaturan printer&rdquo;
                       </span>
                     )}
                   </div>
@@ -585,7 +585,7 @@ export const SettingsPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+              <label className="block font-bold text-zinc-600 mb-1">
                 Ukuran Lebar Kertas Thermal
               </label>
               <div className="grid grid-cols-2 gap-3">
@@ -617,7 +617,7 @@ export const SettingsPage: React.FC = () => {
             {/* Offset Margin Kiri (Presisi Tengah Kertas Fisik) */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="block font-bold uppercase tracking-wider text-zinc-600 text-xs">
+                <label className="block font-bold text-zinc-600 text-xs">
                   Offset Margin Kiri (Presisi Tengah)
                 </label>
                 <span className="text-xs font-semibold text-teal-600 bg-teal-50 px-2.5 py-0.5 rounded-md border border-teal-200">
@@ -626,7 +626,7 @@ export const SettingsPage: React.FC = () => {
                     : `+${leftMarginChars} Spasi (~${(leftMarginChars * 1.5).toFixed(1)} mm)`}
                 </span>
               </div>
-              <p className="text-[11px] text-zinc-500 mb-2">
+              <p className="text-xs text-zinc-500 mb-2">
                 Geser cetakan struk ke kanan apabila hasil cetak pada kertas printer fisik Anda terlalu mepet ke sisi kiri.
               </p>
               <div className="grid grid-cols-7 gap-1.5">
@@ -671,33 +671,33 @@ export const SettingsPage: React.FC = () => {
 
             <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-zinc-200">
               <button
-                type="submit"
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white font-bold transition-all cursor-pointer shadow-xs"
-              >
-                <Save className="w-3.5 h-3.5" />
-                Simpan Printer
-              </button>
-              <button
                 type="button"
                 onClick={() => void handleTestPrint()}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:bg-amber-600 active:scale-[0.98] text-amber-950 font-bold transition-all cursor-pointer shadow-xs"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 active:bg-amber-600 active:scale-[0.98] text-amber-950 font-bold transition-colors cursor-pointer shadow-xs"
               >
                 <Printer className="w-3.5 h-3.5" />
-                Test Print Struk
+                Uji cetak struk
               </button>
               <button
                 type="button"
                 onClick={() => void handleOpenCashDrawer()}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-zinc-300 hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-700 font-semibold transition-all cursor-pointer shadow-2xs"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-zinc-300 hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-700 font-semibold transition-colors cursor-pointer shadow-2xs"
               >
-                Test Buka Laci (RJ11)
+                Uji buka laci
+              </button>
+              <button
+                type="submit"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white font-bold transition-colors cursor-pointer shadow-xs"
+              >
+                <Save className="w-3.5 h-3.5" />
+                Simpan pengaturan printer
               </button>
             </div>
           </form>
         </div>
 
         {/* Card 2: Store Profile & LAN Pairing (6 cols) */}
-        <div className="col-span-6 bg-white rounded-2xl border border-zinc-200 shadow-2xs p-5 space-y-4">
+        <div className="lg:col-span-6 bg-white rounded-2xl border border-zinc-200 shadow-2xs p-5 space-y-4">
           <div className="flex items-center gap-3 pb-3 border-b border-zinc-200">
             <img
               src="/logo-emblem.png"
@@ -708,7 +708,7 @@ export const SettingsPage: React.FC = () => {
               <h2 className="font-bold text-sm text-zinc-900">
                 Identitas Minimarket &amp; Konektivitas LAN
               </h2>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-xs text-zinc-500">
                 Header/footer struk dan kode penyandingan untuk Client Terminal.
               </p>
             </div>
@@ -719,7 +719,7 @@ export const SettingsPage: React.FC = () => {
             className="space-y-3.5 text-xs"
           >
             <div>
-              <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+              <label className="block font-bold text-zinc-600 mb-1">
                 Nama Minimarket / Toko
               </label>
               <input
@@ -727,13 +727,13 @@ export const SettingsPage: React.FC = () => {
                 disabled={!isAdmin}
                 value={storeName}
                 onChange={(e) => setStoreName(e.target.value)}
-                className="w-full px-3.5 py-2 border border-zinc-300 rounded-xl disabled:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+                className="w-full px-3.5 py-2 border border-zinc-300 rounded-xl disabled:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                <label className="block font-bold text-zinc-600 mb-1">
                   Alamat Toko
                 </label>
                 <input
@@ -741,11 +741,11 @@ export const SettingsPage: React.FC = () => {
                   disabled={!isAdmin}
                   value={storeAddress}
                   onChange={(e) => setStoreAddress(e.target.value)}
-                  className="w-full px-3.5 py-2 border border-zinc-300 rounded-xl disabled:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+                  className="w-full px-3.5 py-2 border border-zinc-300 rounded-xl disabled:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
                 />
               </div>
               <div>
-                <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                <label className="block font-bold text-zinc-600 mb-1">
                   Nomor Telepon
                 </label>
                 <input
@@ -753,13 +753,13 @@ export const SettingsPage: React.FC = () => {
                   disabled={!isAdmin}
                   value={storePhone}
                   onChange={(e) => setStorePhone(e.target.value)}
-                  className="w-full px-3.5 py-2 border border-zinc-300 rounded-xl disabled:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+                  className="w-full px-3.5 py-2 border border-zinc-300 rounded-xl disabled:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+              <label className="block font-bold text-zinc-600 mb-1">
                 Pesan Kaki Struk (Footer)
               </label>
               <input
@@ -767,7 +767,7 @@ export const SettingsPage: React.FC = () => {
                 disabled={!isAdmin}
                 value={receiptFooter}
                 onChange={(e) => setReceiptFooter(e.target.value)}
-                className="w-full px-3.5 py-2 border border-zinc-300 rounded-xl disabled:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+                className="w-full px-3.5 py-2 border border-zinc-300 rounded-xl disabled:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
               />
             </div>
 
@@ -776,7 +776,7 @@ export const SettingsPage: React.FC = () => {
               <label className="block font-bold text-zinc-800 mb-0.5">
                 Ambang Batas Persetujuan Stok (Role Petugas Stok)
               </label>
-              <p className="text-[11px] text-zinc-500 mb-2">
+              <p className="text-xs text-zinc-500 mb-2">
                 Jika penyesuaian stok oleh Petugas Stok melebihi salah satu batas di bawah, perubahan wajib disetujui Admin via PIN.
               </p>
               <div className="grid grid-cols-2 gap-3">
@@ -795,9 +795,9 @@ export const SettingsPage: React.FC = () => {
                         Math.max(0, parseInt(e.target.value, 10) || 0)
                       )
                     }
-                    className="w-full px-3.5 py-2 border border-zinc-300 rounded-xl font-mono disabled:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+                    className="w-full px-3.5 py-2 border border-zinc-300 rounded-xl font-mono disabled:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
                   />
-                  <p className="text-[10px] text-zinc-400 mt-1">
+                  <p className="text-xs text-ink-muted mt-1">
                     Standar: Rp 100.000 (|Qty Fisik - Sistem| &times; HPP)
                   </p>
                 </div>
@@ -816,9 +816,9 @@ export const SettingsPage: React.FC = () => {
                         Math.max(0, parseInt(e.target.value, 10) || 0)
                       )
                     }
-                    className="w-full px-3.5 py-2 border border-zinc-300 rounded-xl font-mono disabled:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+                    className="w-full px-3.5 py-2 border border-zinc-300 rounded-xl font-mono disabled:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
                   />
-                  <p className="text-[10px] text-zinc-400 mt-1">
+                  <p className="text-xs text-ink-muted mt-1">
                     Standar: 10% (Persentase perubahan kuantitas)
                   </p>
                 </div>
@@ -829,7 +829,7 @@ export const SettingsPage: React.FC = () => {
               <div className="pt-1">
                 <button
                   type="submit"
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white font-bold transition-all cursor-pointer shadow-xs"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white font-bold transition-colors cursor-pointer shadow-xs"
                 >
                   <Save className="w-3.5 h-3.5" />
                   Simpan Identitas Toko
@@ -860,17 +860,17 @@ export const SettingsPage: React.FC = () => {
             {isAdmin && isServer && pairingCode && (
               <div className="flex items-center justify-between pt-2 border-t border-emerald-200">
                 <div>
-                  <span className="text-emerald-700 block text-[11px] font-semibold">
+                  <span className="text-emerald-700 block text-xs font-semibold">
                     Pairing Code LAN
                   </span>
-                  <span className="font-mono font-extrabold text-lg tracking-widest text-amber-600">
+                  <span className="font-mono font-extrabold text-lg tracking-widest text-ink-warning">
                     {pairingCode}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={(e) => void handleSaveStore(e, true)}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-100 border border-emerald-300 active:scale-[0.98] text-emerald-900 font-bold transition-all cursor-pointer shadow-2xs"
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-100 border border-emerald-300 active:scale-[0.98] text-emerald-900 font-bold transition-colors cursor-pointer shadow-2xs"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   Acak Ulang Kode
@@ -887,7 +887,7 @@ export const SettingsPage: React.FC = () => {
 
         {/* Card 3: SQLite Backup, Restore & Server Shutdown (12 cols, Admin on Server) */}
         {isAdmin && isServer && (
-          <div className="col-span-12 bg-white rounded-2xl border border-zinc-200 shadow-2xs p-5">
+          <div className="lg:col-span-12 bg-white rounded-2xl border border-zinc-200 shadow-2xs p-5">
             <div className="flex items-center justify-between pb-3 mb-4 border-b border-zinc-200">
               <div className="flex items-center gap-2.5">
                 <Database className="w-5 h-5 text-teal-600" />
@@ -895,7 +895,7 @@ export const SettingsPage: React.FC = () => {
                   <h2 className="font-bold text-sm text-zinc-900">
                     Pemeliharaan Database SQLite (Backup &amp; Restore Online)
                   </h2>
-                  <p className="text-[11px] text-zinc-500">
+                  <p className="text-xs text-zinc-500">
                     Menggunakan <code>VACUUM INTO</code> agar aman dieksekusi meskipun Server sedang melayani transaksi LAN.
                   </p>
                 </div>
@@ -904,7 +904,7 @@ export const SettingsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void ipc.quitApplication()}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 active:bg-rose-200 active:scale-[0.98] border border-rose-200 text-rose-700 text-xs font-bold transition-all cursor-pointer shadow-2xs"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 active:bg-rose-200 active:scale-[0.98] border border-rose-200 text-rose-700 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
                 title="Matikan Server Terminal dan keluar dari proses latar belakang"
               >
                 <Power className="w-4 h-4" />
@@ -914,7 +914,7 @@ export const SettingsPage: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-6 text-xs">
               <section className="space-y-3">
-                <h3 className="font-bold uppercase tracking-wider text-zinc-600">
+                <h3 className="font-bold text-zinc-600">
                   1. Buat Cadangan Database (Backup SQLite)
                 </h3>
                 <p className="text-zinc-500">
@@ -924,7 +924,7 @@ export const SettingsPage: React.FC = () => {
                   type="button"
                   onClick={handleBackupDatabase}
                   disabled={databaseAction !== null}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 disabled:opacity-50 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white font-bold transition-all cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-action disabled:opacity-50 hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white font-bold transition-colors cursor-pointer shadow-xs"
                 >
                   <HardDriveDownload aria-hidden="true" className="w-4 h-4" />
                   {databaseAction === "backup" ? "Memproses cadangan…" : "Buat cadangan"}
@@ -932,7 +932,7 @@ export const SettingsPage: React.FC = () => {
               </section>
 
               <section className="space-y-3">
-                <h3 className="font-bold uppercase tracking-wider text-zinc-600">
+                <h3 className="font-bold text-zinc-600">
                   2. Pulihkan Database dari File Cadangan (Restore)
                 </h3>
                 <p className="text-zinc-500">
@@ -942,7 +942,7 @@ export const SettingsPage: React.FC = () => {
                   type="button"
                   onClick={handlePreviewBackup}
                   disabled={databaseAction !== null}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 disabled:opacity-50 hover:bg-amber-500 active:bg-amber-700 active:scale-[0.98] text-white font-bold transition-all cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 disabled:opacity-50 hover:bg-amber-500 active:bg-amber-700 active:scale-[0.98] text-white font-bold transition-colors cursor-pointer shadow-xs"
                 >
                   <HardDriveUpload aria-hidden="true" className="w-4 h-4" />
                   {databaseAction === "preview" ? "Memeriksa cadangan…" : "Pilih file cadangan"}

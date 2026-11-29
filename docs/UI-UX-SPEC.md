@@ -12,7 +12,7 @@ Dokumen ini mendefinisikan struktur layar, perilaku *Barcode Scanner USB*, pemet
    - Scan berhasil $\rightarrow$ *highlight* hijau singkat pada baris item yang bertambah.
    - Scan gagal (barcode tidak dikenal atau **Stok = 0**) $\rightarrow$ bunyi *error beep* (Web Audio API oscillator singkat) + banner peringatan merah jelas di bagian atas keranjang.
 4. **Indikator Status LAN & Terminal Selalu Terlihat**: Bilah atas (*Top Bar*) selalu menampilkan:
-   - Nama Terminal & Mode (contoh: `🖥️ Kasir 2 (Client) — Terhubung ke Server 192.168.1.10` dengan titik hijau, atau titik merah berkedip jika koneksi LAN terputus).
+   - Nama terminal, mode, dan status LAN dengan teks **LAN terhubung** atau **LAN terputus**. Detail alamat server tersedia pada keterangan status.
    - Nama **User** yang sedang aktif beserta badge perannya (`CASHIER` atau `ADMIN`).
 
 ---
@@ -30,7 +30,7 @@ Dokumen ini mendefinisikan struktur layar, perilaku *Barcode Scanner USB*, pemet
 
 ## 3. Peta Pintasan Keyboard (`Keyboard Shortcuts`) di Layar POS
 
-Semua tombol pintasan wajib ditampilkan sebagai label kecil (`[F1]`, `[F2]`, dst.) pada tombol UI terkait agar kasir hafal secara alami:
+Tampilkan pintasan pada aksi terkait. Gunakan legenda hanya untuk pintasan yang tidak memiliki tombol tetap, seperti navigasi baris. Pada jendela 1024 × 680, pertahankan identitas terminal, status LAN dan shift, profil, total transaksi, dan aksi pembayaran dalam jangkauan.
 
 | Tombol | Aksi di Layar POS | Perilaku Detail |
 | :--- | :--- | :--- |
@@ -41,8 +41,9 @@ Semua tombol pintasan wajib ditampilkan sebagai label kecil (`[F1]`, `[F2]`, dst
 | **`F4`** | Tahan Pesanan (**Hold Bill**) | Menyimpan keranjang saat ini sebagai **Held Bill** ke **Server Terminal** (meminta catatan singkat opsional, tekan `Enter` untuk langsung simpan). |
 | **`F5`** | Panggil Pesanan (**Recall Held Bill**) | Membuka modal daftar **Held Bill** aktif dari seluruh meja kasir lengkap dengan jumlah badge. |
 | **`F6`** | Riwayat Transaksi Hari Ini & **Void** | Membuka panel/modal daftar transaksi **Sale** hari ini untuk keperluan **Reprint** atau **Void**. |
+| **`F7`** | Mutasi kas | Membuka dialog mutasi kas, atau dialog buka shift ketika belum ada shift aktif. |
 | **`F8`** | Bayar Tunai (Buka Modal Pembayaran) | Membuka modal input uang tunai diterima dan langsung memfokuskan kursor ke nominal uang tunai. |
-| **`F9`** | Bayar Uang Pas (*Quick Exact Cash*) | Jika keranjang tidak kosong, langsung mengisi `Tunai Diterima = Total Tagihan` dan membuka konfirmasi akhir pembayaran (tekan `Enter` sekali lagi untuk cetak struk). |
+| **`F9`** | Bayar Uang Pas (*Quick Exact Cash*) | Jika keranjang tidak kosong, membuka dialog dengan nominal uang pas. Di dalam dialog, F9 hanya mengisi nominal. Tekan Enter atau pilih Bayar & cetak struk untuk mencatat transaksi. Saat total berubah, pertahankan nominal sebelumnya sampai dikoreksi oleh kasir. |
 | **`F10`** | Cetak Ulang Struk Terakhir (**Reprint**) | Mencetak ulang struk transaksi terakhir yang baru saja diselesaikan di terminal ini (dengan label `"CETAKAN ULANG"`). |
 | **`Esc`** | Tutup Modal / Bersihkan Pencarian | Menutup modal yang sedang terbuka atau mengembalikan fokus ke input scan utama. |
 
@@ -53,56 +54,35 @@ Semua tombol pintasan wajib ditampilkan sebagai label kecil (`[F1]`, `[F2]`, dst
 ### 4.1. Layar Setup Awal (*First-Run Wizard*)
 Ditampilkan hanya ketika `terminal_mode == "UNCONFIGURED"`:
 - **Langkah 1**: Dua kartu pilihan besar:
-  1. **Jadikan Komputer Server Utama (`Server Terminal`)** — *"Pilih ini untuk 1 komputer utama toko yang menyimpan database dan juga dipakai sebagai kasir."*
-  2. **Hubungkan sebagai Kasir Pendamping (`Client Terminal`)** — *"Pilih ini untuk 3–5 komputer kasir lain yang terhubung ke Komputer Server via LAN."*
+  1. **Komputer utama toko (`Server Terminal`)** — *"Pilih ini untuk 1 komputer utama toko yang menyimpan database dan juga dipakai sebagai kasir."*
+  2. **Kasir pendamping (`Client Terminal`)** — *"Pilih ini untuk 3–5 komputer kasir lain yang terhubung ke Komputer Server via LAN."*
 - **Langkah 2A (Jika Server)**: Form `Nama Toko`, `Alamat`, `Telepon`, `Nama Terminal`, serta pembuatan akun **Admin Pertama** (`Username`, `Nama Lengkap`, `Password`, `PIN 6 Digit`).
 - **Langkah 2B (Jika Client)**: Form `IP Server` (contoh `192.168.1.10`), `Port` (`3847`), `Pairing Code` (6 karakter), `Nama Terminal` (contoh `Kasir 2`), tombol **Uji Koneksi**, dan tombol **Simpan & Masuk**.
 
 ### 4.2. Layar Kasir Utama (`PosRegisterPage`)
-Menggunakan tata letak *Split-Screen* 2 kolom penuh layar (tanpa *scroll* halaman utama):
+Pada ukuran jendela operasional, keranjang dan pembayaran berada dalam dua kolom dengan area gulir internal. Jika ruang menyempit ketika tampilan diperbesar, kedua kolom dapat ditumpuk dan digulir.
 
-```text
-+--------------------------------------------------------------------------------------------------+
-| [POS-KASIR] Toko Maju Jaya | 🖥️ Kasir 1 (Server: Aktif) | 🟢 LAN OK | 👤 Budi (ADMIN) | [Menu ▾] |
-+-----------------------------------------------------------------+--------------------------------+
-| [F1] 🔍 Scan Barcode atau Ketik Nama/SKU Barang...              | RINGKASAN BELANJA              |
-+-----------------------------------------------------------------+--------------------------------+
-| NO | BARCODE/SKU | NAMA PRODUK        | HARGA  | QTY | SUBTOTAL | Subtotal       Rp       19.000 |
-|----+-------------+--------------------+--------+-----+----------| Diskon Produk  Rp       -1.500 |
-| 1  | 89910021    | Indomie Goreng 85g |  3.500 |  2  |    7.000 | ------------------------------ |
-| 2* | 89920044    | Aqua Botol 600ml   |  4.000 |  3  |   10.500 | TOTAL TAGIHAN                  |
-|    |             |   ↳ Diskon Rp 500/botol (-1.500)  |          | Rp 17.500                      |
-|    |             |                    |        |     |          |                                |
-|    |             |                    |        |     |          | [F4] Tahan   [F5] Panggil (2)  |
-|    |             |                    |        |     |          | [F6] Riwayat [F10] Reprint     |
-|    |             |                    |        |     |          |                                |
-|    |             |                    |        |     |          | +----------------------------+ |
-|    |             |                    |        |     |          | |   [F9] BAYAR UANG PAS      | |
-|    |             |                    |        |     |          | +----------------------------+ |
-|    |             |                    |        |     |          | +----------------------------+ |
-|    |             |                    |        |     |          | |   [F8] BAYAR TUNAI (ENTER) | |
-|    |             |                    |        |     |          | +----------------------------+ |
-+-----------------------------------------------------------------+--------------------------------+
-| Shortcut: [F1] Scan  [F2] Ubah Qty  [Del] Hapus Baris  [F4] Hold  [F5] Recall  [F6] Riwayat/Void |
-+--------------------------------------------------------------------------------------------------+
-```
+- Bilah atas memuat identitas terminal, navigasi sesuai peran, status LAN, shift, dan akun.
+- Keranjang menempatkan **Pindai atau cari barang (F1)** di atas tabel. Nama dan SKU tampil di tiap baris. Barcode dan stok tersedia pada baris terpilih.
+- Ringkasan menempatkan subtotal, diskon, dan total di atas aksi shift dan transaksi. **Bayar tunai (F8)** dan **Uang pas (F9)** berada di bagian bawah panel.
+- Legenda bawah menjelaskan navigasi dengan panah dan penghapusan dengan Del.
 
 ### 4.3. Modal Pembayaran Tunai (`PaymentModal`)
-Saat `F8` ditekan:
+Saat `F8` atau `F9` ditekan:
 - Menampilkan `TOTAL TAGIHAN` besar di atas.
 - Input `Nominal Tunai Diterima` (otomatis terfokus).
 - Tombol pecahan cepat: `[Uang Pas]`, `[Rp 20.000]`, `[Rp 50.000]`, `[Rp 100.000]`.
 - Menampilkan `KEMBALIAN` secara *live* (hijau jika $\ge 0$, merah `"Kurang Rp ..."` jika uang belum cukup).
-- Menekan `Enter` saat nominal cukup langsung mengeksekusi transaksi atomik, mencetak struk, membuka laci uang, dan menampilkan **Layar Sukses & Nominal Kembalian Besar** (tekan `Enter` atau `Esc` atau langsung scan barang baru untuk memulai pelanggan berikutnya).
+- Menekan `Enter` saat nominal cukup langsung mengeksekusi transaksi atomik, mencetak struk, membuka laci uang, dan menampilkan **Layar Sukses & Nominal Kembalian Besar** (tekan `Enter` atau `Esc` untuk kembali ke kolom pindai).
 
-Jika total Server Terminal berubah, dialog pembayaran menunjukkan total sebelumnya dan total baru. Pertahankan nominal tunai yang sudah diterima dan minta konfirmasi ulang. F9 pada dialog ini hanya mengisi nominal uang pas. Jika status pembayaran belum diketahui, tampilkan ID dan fokuskan tombol pemeriksaan ulang. Jika pembayaran tercatat tetapi cetak gagal, tampilkan nomor struk dan fokuskan Cetak Ulang.
+Input tunai menerima rupiah utuh, termasuk nominal yang bukan kelipatan Rp100. Dialog menahan fokus keyboard dan mengembalikannya ke langkah yang relevan saat ditutup. Jika total Server Terminal berubah, dialog pembayaran menunjukkan total sebelumnya dan total baru. Pertahankan nominal tunai yang sudah diterima dan minta konfirmasi ulang. F9 pada dialog ini hanya mengisi nominal uang pas. Jika status pembayaran belum diketahui, tampilkan ID dan fokuskan tombol pemeriksaan ulang. Jika pembayaran tercatat tetapi cetak gagal, tampilkan nomor struk dan fokuskan Cetak Ulang.
 
 ### 4.4. Modal Otorisasi `Void` dengan PIN Admin (`VoidPinModal`)
-Saat **Cashier** (atau **Admin**) memilih tombol **Void** pada salah satu transaksi di **Riwayat Transaksi Hari Ini**:
+Saat **Cashier** (atau **Admin**) memilih tombol **Batalkan transaksi** pada salah satu transaksi di **Riwayat Transaksi Hari Ini**:
 - Menampilkan ringkasan struk yang akan dibatalkan (`No. Struk`, `Jam`, `Total Rp`, daftar barang).
 - Input wajib: **Alasan Pembatalan** (pilihan cepat: *"Salah Input Barang/Jumlah"*, *"Pembeli Batal Beli"*, atau ketik alasan lain).
 - Input wajib: **PIN Admin (4–6 digit)** bertipe `password` (`******`).
-- Tombol **Konfirmasi Void & Kembalikan Stok**.
+- Tombol **Konfirmasi pembatalan** mencatat pembatalan dan mengembalikan stok sesuai aturan transaksi.
 
 ### 4.5. Navigasi & Hak Akses Layar Berdasarkan 4 Peran
 Bilah navigasi (`TopBar`) secara otomatis menyesuaikan tab yang tampil berdasarkan peran pengguna yang login:

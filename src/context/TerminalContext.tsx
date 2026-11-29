@@ -32,6 +32,7 @@ interface TerminalContextValue {
   ) => void;
   closeReceiptPreview: () => void;
   previewShiftReport: ShiftReportData | null;
+  previewShiftOutcome: PrintOutcome | null;
   openShiftReportPreview: (
     report: ShiftReportData,
     outcome?: PrintOutcome | null,
@@ -61,6 +62,7 @@ export const TerminalProvider: React.FC<{ children: React.ReactNode }> = ({
   const [previewPrintError, setPreviewPrintError] = useState<string | null>(null);
   const [previewShiftReport, setPreviewShiftReport] =
     useState<ShiftReportData | null>(null);
+  const [previewShiftOutcome, setPreviewShiftOutcome] = useState<PrintOutcome | null>(null);
   const pollingTerminalRef = useRef(false);
   const pollingShiftRef = useRef(false);
 
@@ -151,14 +153,14 @@ export const TerminalProvider: React.FC<{ children: React.ReactNode }> = ({
   const openShiftReportPreview = useCallback(
     (report: ShiftReportData, outcome?: PrintOutcome | null) => {
       setPreviewShiftReport(report);
-      setPreviewOutcome(outcome ?? null);
+      setPreviewShiftOutcome(outcome ?? null);
     },
     [],
   );
 
   const closeShiftReportPreview = useCallback(() => {
     setPreviewShiftReport(null);
-    setPreviewOutcome(null);
+    setPreviewShiftOutcome(null);
   }, []);
 
   return (
@@ -176,6 +178,7 @@ export const TerminalProvider: React.FC<{ children: React.ReactNode }> = ({
         openReceiptPreview,
         closeReceiptPreview,
         previewShiftReport,
+        previewShiftOutcome,
         openShiftReportPreview,
         closeShiftReportPreview,
       }}

@@ -1,3 +1,4 @@
+import { ModalDialog } from "../layout/ModalDialog";
 import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -111,11 +112,9 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/70 backdrop-blur-xs animate-in fade-in duration-200">
+    <ModalDialog aria-label="Mutasi kas" onDismiss={submitting ? undefined : onClose}>
       <div
         className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-zinc-200/90 overflow-hidden flex flex-col"
-        role="dialog"
-        aria-modal="true"
       >
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-teal-700 via-teal-800 to-emerald-900 text-white flex items-center justify-between">
@@ -127,7 +126,7 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
               <h2 className="text-base font-extrabold tracking-tight">
                 Mutasi Kas Laci (F7)
               </h2>
-              <p className="text-[11px] text-teal-200/90">
+              <p className="text-xs text-teal-200/90">
                 Pencatatan kas masuk / kas keluar kasir
               </p>
             </div>
@@ -158,7 +157,7 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
                 setMovementType("CASH_IN");
                 setReason("");
               }}
-              className={`py-2 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              className={`py-2 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 movementType === "CASH_IN"
                   ? "bg-emerald-600 text-white shadow-xs"
                   : "text-zinc-600 hover:text-zinc-900"
@@ -173,7 +172,7 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
                 setMovementType("CASH_OUT");
                 setReason("");
               }}
-              className={`py-2 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              className={`py-2 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 movementType === "CASH_OUT"
                   ? "bg-rose-600 text-white shadow-xs"
                   : "text-zinc-600 hover:text-zinc-900"
@@ -187,10 +186,10 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
           {/* Nominal Input */}
           <div>
             <div className="flex justify-between items-center mb-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-zinc-600">
+              <label className="text-xs font-bold text-zinc-600">
                 Nominal {movementType === "CASH_IN" ? "Kas Masuk" : "Kas Keluar"}
               </label>
-              <span className="text-[11px] text-zinc-500">
+              <span className="text-xs text-zinc-500">
                 Saldo laci: <strong>{formatRupiah(currentDrawerCash)}</strong>
               </span>
             </div>
@@ -205,7 +204,7 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
                 required
                 value={amount ? formatRupiah(amount, false) : amountRaw}
                 onChange={(e) => handleRawChange(e.target.value)}
-                className="w-full pl-11 pr-4 py-2.5 bg-zinc-50 border border-zinc-300 rounded-xl text-lg font-mono font-extrabold text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-transparent transition-all shadow-inner"
+                className="w-full pl-11 pr-4 py-2.5 bg-zinc-50 border border-zinc-300 rounded-xl text-lg font-mono font-extrabold text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-transparent transition-colors shadow-inner"
                 placeholder="0"
               />
             </div>
@@ -213,7 +212,7 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
 
           {/* Preset Reasons */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1.5">
+            <label className="block text-xs font-bold text-zinc-600 mb-1.5">
               Pilihan Alasan Cepat
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -222,7 +221,7 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
                   key={preset}
                   type="button"
                   onClick={() => setReason(preset)}
-                  className={`py-1 px-2.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${
+                  className={`py-1 px-2.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                     reason === preset
                       ? "bg-teal-50 text-teal-800 border-teal-300 shadow-2xs font-bold"
                       : "bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-zinc-100"
@@ -236,7 +235,7 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
 
           {/* Input Alasan */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1.5">
+            <label className="block text-xs font-bold text-zinc-600 mb-1.5">
               Keterangan Alasan
             </label>
             <input
@@ -245,7 +244,7 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Contoh: Beli kantong kresek ukuran 15"
-              className="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-300 rounded-xl text-xs text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-transparent transition-all"
+              className="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-300 rounded-xl text-xs text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-transparent transition-colors"
             />
           </div>
 
@@ -253,14 +252,14 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="py-2.5 px-4 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-bold text-xs rounded-xl border border-zinc-200 transition-all cursor-pointer"
+              className="py-2.5 px-4 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-bold text-xs rounded-xl border border-zinc-200 transition-colors cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className={`flex-1 py-2.5 px-4 text-white font-extrabold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 ${
+              className={`flex-1 py-2.5 px-4 text-white font-extrabold text-xs rounded-xl shadow-md transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 ${
                 movementType === "CASH_IN"
                   ? "bg-emerald-600 hover:bg-emerald-700"
                   : "bg-rose-600 hover:bg-rose-700"
@@ -277,6 +276,6 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </ModalDialog>
   );
 };

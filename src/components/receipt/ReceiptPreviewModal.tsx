@@ -1,3 +1,4 @@
+import { ModalDialog } from "../layout/ModalDialog";
 import React, { useEffect, useRef, useState } from "react";
 import {
   CheckCircle2,
@@ -7,6 +8,7 @@ import {
 } from "lucide-react";
 import { useTerminal } from "../../context/TerminalContext";
 import { ipc } from "../../services/ipc";
+import { formatRupiah } from "../../utils/posCalculator";
 import type { ReceiptData } from "../../types/domain";
 import {
   renderFallbackReceiptText,
@@ -33,9 +35,9 @@ export const ReceiptPreviewModal: React.FC = () => {
   const printError = (statusMessage?.receipt === previewReceipt ? statusMessage?.error : null) ?? previewPrintError;
 
   useEffect(() => {
-    if (previewPrintError) printAgainButton.current?.focus();
-    else if (previewReceipt) closeButton.current?.focus();
-  }, [previewPrintError, previewReceipt]);
+    if (!previewReceipt || printing) return;
+    (printError ? printAgainButton.current : closeButton.current)?.focus();
+  }, [printError, previewReceipt, printing]);
 
   const handlePrintAgain = async () => {
     if (!previewReceipt || printingRef.current) return;
@@ -58,25 +60,7 @@ export const ReceiptPreviewModal: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    if (!previewReceipt && !previewOutcome) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat || printingRef.current) return;
-      if (e.key === "Escape" || (e.key === "Enter" && e.target !== printAgainButton.current)) {
-        e.preventDefault();
-        closeReceiptPreview();
-      } else if (e.key === "F10") {
-        e.preventDefault();
-        void handlePrintAgain();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [previewReceipt, previewOutcome, closeReceiptPreview]);
-
-  if (!previewReceipt && !previewOutcome) {
-    return null;
-  }
+  if (!previewReceipt) return null;
 
   const paperWidth =
     previewOutcome?.paper_width ??
@@ -95,8 +79,21 @@ export const ReceiptPreviewModal: React.FC = () => {
   const receipt = previewReceipt;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/40 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in duration-150">
-      <div role="dialog" aria-modal="true" aria-label="Pratinjau struk kasir" className="bg-white rounded-2xl shadow-2xl border border-zinc-200 w-full max-w-xl overflow-hidden flex flex-col max-h-[92vh]">
+    <ModalDialog
+      aria-label="Pratinjau struk kasir"
+      onDismiss={printing ? undefined : closeReceiptPreview}
+      onKeyDown={(event) => {
+        if (event.repeat || printingRef.current) return;
+        if (event.key === "F10") {
+          event.preventDefault();
+          void handlePrintAgain();
+        } else if (event.key === "Enter" && !(event.target instanceof HTMLButtonElement)) {
+          event.preventDefault();
+          closeReceiptPreview();
+        }
+      }}
+    >
+      <div className="bg-white rounded-2xl shadow-2xl border border-zinc-200 w-full max-w-xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Modal Topbar */}
         <div className="bg-emerald-700 text-white px-5 py-3.5 flex items-center justify-between border-b border-emerald-800/80 shadow-xs">
           <div className="flex items-center gap-3">
@@ -104,26 +101,26 @@ export const ReceiptPreviewModal: React.FC = () => {
               <FileText className="w-4 h-4" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="font-bold text-sm tracking-wide text-white">
-                  Pratinjau Struk Kasir
+                  Pratinjau struk
                 </h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-800 text-emerald-100 border border-emerald-600/60">
+                <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-800 text-emerald-100 border border-emerald-600/60">
                   {paperWidth}mm • {cols} Kolom
                 </span>
                 {leftMarginChars > 0 && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-amber-400 text-amber-950 border border-amber-300">
+                  <span className="px-2 py-0.5 rounded-full text-xs font-mono font-semibold bg-amber-400 text-amber-950 border border-amber-300">
                     +{leftMarginChars} Spasi
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-emerald-100 truncate max-w-xs sm:max-w-sm">
+              <p className="text-xs text-emerald-100 truncate max-w-xs sm:max-w-sm">
                 {previewOutcome?.simulated
-                  ? "Mode Virtual Thermal Printer (Simulasi)"
+                  ? "Printer simulasi"
                   : `Target: ${
                       previewOutcome?.printer_name ??
                       terminalStatus?.config.printer.printer_name ??
-                      "Default Printer"
+                      "Printer bawaan"
                     }`}
               </p>
             </div>
@@ -131,6 +128,7 @@ export const ReceiptPreviewModal: React.FC = () => {
           <button
             type="button"
             onClick={closeReceiptPreview}
+            disabled={printing}
             className="text-emerald-100 hover:text-white p-1.5 rounded-lg hover:bg-emerald-800/80 transition-colors cursor-pointer"
             title="Tutup (Esc)"
           >
@@ -138,33 +136,18 @@ export const ReceiptPreviewModal: React.FC = () => {
           </button>
         </div>
 
-        {/* Sub-bar: Status Struk & Kembalian */}
-        <div className="bg-zinc-100/90 border-b border-zinc-200 px-5 py-2.5 flex items-center justify-between text-xs text-zinc-600">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-zinc-700">Tampilan Asli Struk (ESC/POS)</span>
-
-          </div>
-
-          <div className="flex items-center gap-3">
-            {receipt?.sale.change_amount !== undefined && (
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold border font-mono ${
-                  receipt.sale.change_amount > 0
-                    ? "bg-emerald-100 text-emerald-800 border-emerald-300"
-                    : "bg-zinc-200 text-zinc-700 border-zinc-300"
-                }`}
-              >
-                {receipt.sale.change_amount > 0
-                  ? `Kembalian: Rp ${receipt.sale.change_amount.toLocaleString("id-ID")}`
-                  : "Uang Pas (Kembalian: Rp 0)"}
-              </span>
-            )}
-            <span className="flex items-center gap-1.5 font-medium text-zinc-700">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              {receipt?.sale.status === "VOIDED" ? "Transaksi dibatalkan"
-                : receipt?.is_reprint ? "Cetak ulang" : "Pembayaran tercatat"}
-            </span>
-          </div>
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-50 px-5 py-3">
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-zinc-700">
+            <CheckCircle2 className="size-4 text-emerald-700" aria-hidden="true" />
+            {receipt.sale.status === "VOIDED" ? "Transaksi dibatalkan"
+              : receipt.is_reprint ? "Cetak ulang" : "Pembayaran tercatat"}
+          </span>
+          <span className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold text-emerald-950">
+            Kembalian
+            <strong className="font-mono text-amount font-bold tabular-nums [overflow-wrap:anywhere]">
+              {formatRupiah(receipt.sale.change_amount)}
+            </strong>
+          </span>
         </div>
 
         {printError ? (
@@ -194,35 +177,37 @@ export const ReceiptPreviewModal: React.FC = () => {
         </div>
 
         {/* Modal Footer Actions */}
-        <div className="bg-zinc-50 border-t border-zinc-200 px-6 py-4 flex items-center justify-between">
+        <div className="bg-zinc-50 border-t border-zinc-200 px-5 py-3 flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-zinc-500">
             <kbd className="kbd-key">Esc</kbd> untuk menutup
           </span>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {previewReceipt && (
               <button
                 type="button"
                 ref={printAgainButton}
+                data-dialog-focus={printError ? "" : undefined}
                 onClick={() => void handlePrintAgain()}
                 disabled={printing}
-                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-800 text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shadow-2xs"
+                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-800 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer shadow-2xs"
               >
                 <Printer className="w-4 h-4" />
-                {printing ? "Mencetak..." : "Cetak Ulang (F10)"}
+                {printing ? "Mencetak..." : "Cetak ulang struk (F10)"}
               </button>
             )}
             <button
               type="button"
               onClick={closeReceiptPreview}
+              disabled={printing}
               ref={closeButton}
-              autoFocus
-              className="px-5 py-2.5 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white transition-all cursor-pointer shadow-xs"
+              data-dialog-focus={printError ? undefined : ""}
+              className="px-5 py-2.5 rounded-xl text-xs font-bold bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white transition-colors cursor-pointer shadow-xs"
             >
-              Selesai / Transaksi Baru (Enter)
+              Selesai (Enter)
             </button>
           </div>
         </div>
       </div>
-    </div>
+    </ModalDialog>
   );
 };

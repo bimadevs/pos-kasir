@@ -1,3 +1,4 @@
+import { ModalDialog } from "../layout/ModalDialog";
 import React, { useEffect, useState } from "react";
 import { Clock, PauseCircle, Play, Trash2, X } from "lucide-react";
 import type { CartItem, HeldBill } from "../../types/domain";
@@ -61,10 +62,10 @@ export const HeldBillsModal: React.FC<HeldBillsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/40 backdrop-blur-xs p-4">
+    <ModalDialog aria-label={mode === "HOLD" ? "Tahan transaksi" : "Daftar transaksi ditahan"} onDismiss={submitting || recalling || pendingRecallId ? undefined : onClose}>
       <div className="bg-white rounded-2xl shadow-2xl border border-zinc-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh]">
         {/* Header */}
-        <div className="bg-amber-600 text-white px-6 py-4 flex items-center justify-between border-b border-amber-700/80 shadow-xs">
+        <div className="bg-amber-800 text-white px-6 py-4 flex items-center justify-between border-b border-amber-700/80 shadow-xs">
           <div className="flex items-center gap-2.5">
             {mode === "HOLD" ? (
               <PauseCircle className="w-5 h-5 text-amber-200" />
@@ -74,8 +75,8 @@ export const HeldBillsModal: React.FC<HeldBillsModalProps> = ({
             <div>
               <h3 className="font-extrabold text-base tracking-tight text-white">
                 {mode === "HOLD"
-                  ? "Tahan Transaksi (Hold Bill — F4)"
-                  : `Daftar Transaksi Ditahan (${heldBills.length}) — F5`}
+                  ? "Tahan transaksi"
+                  : `Transaksi ditahan (${heldBills.length})`}
               </h3>
               <p className="text-xs text-amber-100">
                 {mode === "HOLD"
@@ -87,8 +88,9 @@ export const HeldBillsModal: React.FC<HeldBillsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            disabled={recalling || pendingRecallId !== null}
-            className="text-amber-100 hover:text-white p-1.5 rounded-lg transition-colors cursor-pointer hover:bg-amber-700/80"
+            aria-label="Tutup"
+            disabled={submitting || recalling || pendingRecallId !== null}
+            className="text-amber-100 hover:text-white p-1.5 rounded-lg transition-colors cursor-pointer hover:bg-amber-900/80"
           >
             <X className="w-5 h-5" />
           </button>
@@ -97,16 +99,17 @@ export const HeldBillsModal: React.FC<HeldBillsModalProps> = ({
         {mode === "HOLD" ? (
           <form onSubmit={handleHoldSubmit} className="p-6 space-y-4">
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-700 mb-1.5">
-                Catatan / Nama Pelanggan (Opsional)
+              <label htmlFor="held-bill-note" className="block text-xs font-bold text-zinc-700 mb-1.5">
+                Catatan atau nama pelanggan (opsional)
               </label>
               <input
+                id="held-bill-note"
                 type="text"
-                autoFocus
+                data-dialog-focus
                 value={holdLabel}
                 onChange={(e) => setHoldLabel(e.target.value)}
                 placeholder="Contoh: Ibu Rina (Ambil dompet di mobil)"
-                className="w-full h-10 px-3.5 py-2 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 text-zinc-900 transition-all shadow-2xs"
+                className="w-full h-10 px-3.5 py-2 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 text-zinc-900 transition-colors shadow-2xs"
               />
             </div>
 
@@ -139,16 +142,17 @@ export const HeldBillsModal: React.FC<HeldBillsModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-xl border border-zinc-300 text-xs font-bold text-zinc-700 hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] transition-all cursor-pointer shadow-2xs"
+                disabled={submitting}
+                className="px-4 py-2.5 rounded-xl border border-zinc-300 text-xs font-bold text-zinc-700 hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] transition-colors cursor-pointer shadow-2xs"
               >
                 Batal (Esc)
               </button>
               <button
                 type="submit"
                 disabled={submitting || currentCart.length === 0}
-                className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white text-xs font-bold transition-all cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+                className="px-5 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-xs font-bold transition-colors cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
               >
-                {submitting ? "Menyimpan..." : "Simpan ke Antrean Hold (Enter)"}
+                {submitting ? "Menyimpan..." : "Tahan transaksi (Enter)"}
               </button>
             </div>
           </form>
@@ -162,7 +166,7 @@ export const HeldBillsModal: React.FC<HeldBillsModalProps> = ({
                 onClick={() => void onRecallBill(pendingRecallId)}
                 className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-teal-500"
               >
-                {recalling ? "Memeriksa pesanan…" : "Periksa ulang Recall"}
+                {recalling ? "Memeriksa pesanan…" : "Periksa ulang transaksi"}
               </button>
             ) : loading ? (
               <div className="py-12 text-center text-sm text-zinc-500">
@@ -172,7 +176,7 @@ export const HeldBillsModal: React.FC<HeldBillsModalProps> = ({
               <div className="py-12 text-center">
                 <Clock className="w-10 h-10 text-zinc-300 mx-auto mb-2" />
                 <div className="text-sm font-bold text-zinc-700">
-                  Tidak Ada Transaksi Ditahan
+                  Belum ada transaksi ditahan
                 </div>
                 <p className="text-xs text-zinc-500 mt-1">
                   Tekan <kbd className="kbd-key">F4</kbd> saat ada item di keranjang untuk menahan transaksi sementara.
@@ -190,7 +194,7 @@ export const HeldBillsModal: React.FC<HeldBillsModalProps> = ({
                         <span className="font-bold text-sm text-zinc-900">
                           {bill.hold_label || "Pelanggan Umum"}
                         </span>
-                        <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/70 font-bold">
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/70 font-bold">
                           {bill.items.length} produk
                         </span>
                       </div>
@@ -227,7 +231,7 @@ export const HeldBillsModal: React.FC<HeldBillsModalProps> = ({
                         type="button"
                         disabled={recalling}
                         onClick={() => void onRecallBill(bill.id)}
-                        className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white text-xs font-bold transition-all cursor-pointer shadow-xs"
+                        className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-xs font-bold transition-colors cursor-pointer shadow-xs"
                       >
                         <Play className="w-3.5 h-3.5" />
                         Panggil ke Keranjang
@@ -240,6 +244,6 @@ export const HeldBillsModal: React.FC<HeldBillsModalProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </ModalDialog>
   );
 };

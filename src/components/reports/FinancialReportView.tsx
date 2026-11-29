@@ -196,25 +196,25 @@ export const FinancialReportView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-zinc-200 p-4 flex flex-wrap items-end justify-between gap-4 shadow-2xs print:hidden">
         <div className="flex flex-wrap items-end gap-3 text-xs">
           <div>
-            <label className="block font-bold uppercase tracking-wider text-zinc-500 mb-1">
+            <label className="block font-bold text-zinc-500 mb-1">
               Dari Tanggal
             </label>
             <input
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="px-3 py-2 border border-zinc-300 rounded-xl font-mono text-zinc-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+              className="px-3 py-2 border border-zinc-300 rounded-xl font-mono text-zinc-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
             />
           </div>
           <div>
-            <label className="block font-bold uppercase tracking-wider text-zinc-500 mb-1">
+            <label className="block font-bold text-zinc-500 mb-1">
               Sampai Tanggal
             </label>
             <input
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="px-3 py-2 border border-zinc-300 rounded-xl font-mono text-zinc-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+              className="px-3 py-2 border border-zinc-300 rounded-xl font-mono text-zinc-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
             />
           </div>
 
@@ -224,28 +224,28 @@ export const FinancialReportView: React.FC = () => {
             <button
               type="button"
               onClick={() => applyPreset("TODAY")}
-              className="px-2.5 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 font-bold text-zinc-700 transition-all cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 font-bold text-zinc-700 transition-colors cursor-pointer"
             >
               Hari Ini
             </button>
             <button
               type="button"
               onClick={() => applyPreset("YESTERDAY")}
-              className="px-2.5 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 font-bold text-zinc-700 transition-all cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 font-bold text-zinc-700 transition-colors cursor-pointer"
             >
               Kemarin
             </button>
             <button
               type="button"
               onClick={() => applyPreset("7DAYS")}
-              className="px-2.5 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 font-bold text-zinc-700 transition-all cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 font-bold text-zinc-700 transition-colors cursor-pointer"
             >
               7 Hari
             </button>
             <button
               type="button"
               onClick={() => applyPreset("MONTH")}
-              className="px-2.5 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 font-bold text-zinc-700 transition-all cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 font-bold text-zinc-700 transition-colors cursor-pointer"
             >
               Bulan Ini
             </button>
@@ -269,7 +269,7 @@ export const FinancialReportView: React.FC = () => {
             type="button"
             onClick={() => setShowThermalModal(true)}
             disabled={!report || loading}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:scale-[0.98] text-zinc-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:scale-[0.98] text-zinc-700 text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
             title="Pratinjau cetak struk thermal 58mm/80mm"
           >
             <Receipt className="w-4 h-4 text-zinc-500" />
@@ -279,7 +279,7 @@ export const FinancialReportView: React.FC = () => {
             type="button"
             onClick={handlePrintA4}
             disabled={!report || loading}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:scale-[0.98] text-zinc-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:scale-[0.98] text-zinc-700 text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
             title="Cetak format kertas A4 atau simpan ke PDF"
           >
             <Printer className="w-4 h-4 text-zinc-500" />
@@ -289,7 +289,7 @@ export const FinancialReportView: React.FC = () => {
             type="button"
             onClick={() => void handleExportExcel()}
             disabled={!report || loading}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 hover:bg-action-hover active:bg-teal-700 active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
             title="Ekspor laporan keuangan ke format Excel (.xlsx)"
           >
             <Download className="w-4 h-4" />
@@ -305,11 +305,11 @@ export const FinancialReportView: React.FC = () => {
           <div className="col-span-4 bg-teal-700 text-white rounded-2xl p-5 shadow-xs border border-teal-800 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-teal-100 flex items-center gap-1.5">
+                <span className="text-xs font-bold text-teal-100 flex items-center gap-1.5">
                   <Wallet className="w-4 h-4 text-teal-200" />
                   Arus Kas Bersih (Net Cash Flow)
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-teal-800/80 text-teal-200 text-[10px] font-mono font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-teal-800/80 text-teal-200 text-xs font-mono font-bold">
                   Kas Masuk − Kas Keluar
                 </span>
               </div>
@@ -326,16 +326,16 @@ export const FinancialReportView: React.FC = () => {
           {/* Net Sales */}
           <div className="col-span-4 bg-white rounded-2xl border border-zinc-200 p-5 shadow-2xs flex flex-col justify-between">
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block">
+              <span className="text-xs font-bold text-zinc-500 block">
                 Penjualan Bersih (Net Sales)
               </span>
               <div className="text-2xl font-extrabold font-mono text-zinc-900 mt-1.5 tabular-nums">
                 {formatRupiah(report.net_sales)}
               </div>
             </div>
-            <div className="pt-3 border-t border-zinc-100 text-[11px] text-zinc-500 flex justify-between font-mono">
+            <div className="pt-3 border-t border-zinc-100 text-xs text-zinc-500 flex justify-between font-mono">
               <span>Kotor: {formatRupiah(report.gross_sales)}</span>
-              <span className="text-amber-600 font-bold">
+              <span className="text-ink-warning font-bold">
                 Diskon: -{formatRupiah(report.total_discount)}
               </span>
             </div>
@@ -344,14 +344,14 @@ export const FinancialReportView: React.FC = () => {
           {/* Cash Sales in Till */}
           <div className="col-span-4 bg-white rounded-2xl border border-zinc-200 p-5 shadow-2xs flex flex-col justify-between">
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block">
+              <span className="text-xs font-bold text-zinc-500 block">
                 Kas Penjualan Setelah Void
               </span>
               <div className="text-2xl font-extrabold font-mono text-emerald-700 mt-1.5 tabular-nums">
                 {formatRupiah(report.cash_sales)}
               </div>
             </div>
-            <div className="pt-3 border-t border-zinc-100 text-[11px] text-zinc-500 flex justify-between font-mono">
+            <div className="pt-3 border-t border-zinc-100 text-xs text-zinc-500 flex justify-between font-mono">
               <span>
                 Selisih Shift:{" "}
                 <span
@@ -383,7 +383,7 @@ export const FinancialReportView: React.FC = () => {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-zinc-50 border-b border-zinc-200 text-[11px] font-bold uppercase tracking-wider text-zinc-600">
+            <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-bold text-zinc-600">
               <tr>
                 <th className="py-3 px-4">Tanggal</th>
                 <th className="py-3 px-4 text-center">Tx Selesai</th>
@@ -429,7 +429,7 @@ export const FinancialReportView: React.FC = () => {
                     <td className="py-3 px-4 text-right font-mono tabular-nums text-zinc-600">
                       {formatRupiah(day.gross_sales)}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-amber-600">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-ink-warning">
                       {day.total_discount > 0
                         ? `-${formatRupiah(day.total_discount)}`
                         : "-"}

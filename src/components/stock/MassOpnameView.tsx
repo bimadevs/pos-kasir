@@ -1,3 +1,4 @@
+import { ModalDialog } from "../layout/ModalDialog";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -368,7 +369,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
             className="p-6 space-y-5 text-xs"
           >
             <div>
-              <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1.5">
+              <label className="block font-bold text-zinc-600 mb-1.5">
                 Nama / Judul Sesi Opname *
               </label>
               <input
@@ -377,12 +378,12 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
                 value={newSessionName}
                 onChange={(e) => setNewSessionName(e.target.value)}
                 placeholder="Contoh: Opname Akhir Bulan Oktober 2026"
-                className="w-full px-3.5 py-2.5 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 font-medium transition-all"
+                className="w-full px-3.5 py-2.5 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 font-medium transition-colors"
               />
             </div>
 
             <div>
-              <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1.5">
+              <label className="block font-bold text-zinc-600 mb-1.5">
                 Keterangan / Catatan Tambahan (Opsional)
               </label>
               <textarea
@@ -390,7 +391,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
                 value={newSessionNotes}
                 onChange={(e) => setNewSessionNotes(e.target.value)}
                 placeholder="Contoh: Audit fisik oleh Tim Kasir & Supervisor saat toko tutup"
-                className="w-full px-3.5 py-2.5 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 font-medium transition-all resize-none placeholder:text-zinc-400"
+                className="w-full px-3.5 py-2.5 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 font-medium transition-colors resize-none placeholder:text-ink-muted"
               />
             </div>
 
@@ -419,7 +420,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
               <button
                 type="submit"
                 disabled={creatingSession || !newSessionName.trim()}
-                className="px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white font-bold text-xs shadow-xs transition-all cursor-pointer disabled:bg-zinc-300 disabled:cursor-not-allowed"
+                className="px-6 py-3 rounded-xl bg-teal-600 hover:bg-action-hover active:bg-teal-700 active:scale-[0.98] text-white font-bold text-xs shadow-xs transition-colors cursor-pointer disabled:bg-zinc-300 disabled:cursor-not-allowed"
               >
                 {creatingSession ? "Membuka Sesi..." : "Mulai Sesi Opname Sekarang"}
               </button>
@@ -473,11 +474,11 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
             <h2 className="font-extrabold text-sm text-zinc-900">
               {detail.session.session_name}
             </h2>
-            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+            <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
               SESI AKTIF (COUNTING)
             </span>
           </div>
-          <p className="text-[11px] text-zinc-500 mt-0.5">
+          <p className="text-xs text-zinc-500 mt-0.5">
             Dibuka oleh: <strong>{detail.session.creator_name_snapshot}</strong> •{" "}
             {formatDateTimeId(detail.session.created_at)}
             {detail.session.notes && ` • "${detail.session.notes}"`}
@@ -488,7 +489,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
           <button
             type="button"
             onClick={() => void loadActiveSession()}
-            className="px-3 py-2 rounded-xl border border-zinc-300 hover:bg-zinc-50 active:bg-zinc-100 text-zinc-700 font-bold transition-all cursor-pointer flex items-center gap-1.5"
+            className="px-3 py-2 rounded-xl border border-zinc-300 hover:bg-zinc-50 active:bg-zinc-100 text-zinc-700 font-bold transition-colors cursor-pointer flex items-center gap-1.5"
             title="Muat ulang data sesi"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -497,7 +498,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
           <button
             type="button"
             onClick={handleExportExcel}
-            className="px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs text-xs"
+            className="px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs text-xs"
             title="Unduh laporan rekonsiliasi opname 2-sheet format spreadsheet Excel"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
@@ -506,7 +507,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
           <button
             type="button"
             onClick={() => void handleCancelSession()}
-            className="px-3 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 active:bg-rose-100 font-bold transition-all cursor-pointer flex items-center gap-1.5"
+            className="px-3 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 active:bg-rose-100 font-bold transition-colors cursor-pointer flex items-center gap-1.5"
           >
             <Trash2 className="w-3.5 h-3.5" />
             Batalkan Sesi
@@ -518,7 +519,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
               setAdminPin("");
               setCommitModalOpen(true);
             }}
-            className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 text-white font-bold transition-all cursor-pointer shadow-xs flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-action-hover active:bg-teal-700 text-white font-bold transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             Komit Selisih Stok
@@ -529,7 +530,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
       {/* Metrics Row */}
       <div className="grid grid-cols-4 gap-3.5">
         <div className="bg-white rounded-xl border border-zinc-200 p-3.5 shadow-2xs">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+          <div className="text-xs font-bold text-zinc-500">
             Total Item Terhitung
           </div>
           <div className="text-xl font-extrabold font-mono text-zinc-900 mt-1">
@@ -538,7 +539,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
         </div>
 
         <div className="bg-white rounded-xl border border-zinc-200 p-3.5 shadow-2xs">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+          <div className="text-xs font-bold text-emerald-700">
             Selisih Lebih (Surplus)
           </div>
           <div className="text-xl font-extrabold font-mono text-emerald-600 mt-1">
@@ -548,7 +549,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
         </div>
 
         <div className="bg-white rounded-xl border border-zinc-200 p-3.5 shadow-2xs">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
+          <div className="text-xs font-bold text-rose-700">
             Selisih Kurang (Loss)
           </div>
           <div className="text-xl font-extrabold font-mono text-rose-600 mt-1">
@@ -558,7 +559,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
         </div>
 
         <div className="bg-white rounded-xl border border-zinc-200 p-3.5 shadow-2xs">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+          <div className="text-xs font-bold text-zinc-500">
             Nilai Nominal Selisih (HPP)
           </div>
           <div
@@ -586,9 +587,9 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
             <button
               type="button"
               onClick={() => setScanMode("ADD")}
-              className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer flex items-center gap-1 ${
+              className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-colors cursor-pointer flex items-center gap-1 ${
                 scanMode === "ADD"
-                  ? "bg-teal-600 text-white shadow-xs"
+                  ? "bg-action text-white shadow-xs"
                   : "text-zinc-600 hover:text-zinc-900"
               }`}
             >
@@ -598,7 +599,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
             <button
               type="button"
               onClick={() => setScanMode("REPLACE")}
-              className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all cursor-pointer flex items-center gap-1 ${
+              className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-colors cursor-pointer flex items-center gap-1 ${
                 scanMode === "REPLACE"
                   ? "bg-indigo-600 text-white shadow-xs"
                   : "text-zinc-600 hover:text-zinc-900"
@@ -618,7 +619,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
               value={scanCode}
               onChange={(e) => setScanCode(e.target.value)}
               placeholder="Scan Barcode USB atau ketik Kode SKU barang fisik..."
-              className="w-full pl-9 pr-3.5 py-2 border border-zinc-300 rounded-xl font-mono text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all placeholder:font-sans placeholder:text-zinc-400"
+              className="w-full pl-9 pr-3.5 py-2 border border-zinc-300 rounded-xl font-mono text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors placeholder:font-sans placeholder:text-ink-muted"
             />
             <Barcode className="w-4 h-4 text-zinc-400 absolute left-3 top-2.5" />
           </div>
@@ -631,7 +632,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
               required
               value={scanQuantity}
               onChange={(e) => setScanQuantity(e.target.value)}
-              className="w-full px-2.5 py-2 text-center font-mono font-bold text-xs border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+              className="w-full px-2.5 py-2 text-center font-mono font-bold text-xs border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
               placeholder="Qty"
             />
           </div>
@@ -639,7 +640,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
           <button
             type="submit"
             disabled={scanning || !scanCode.trim()}
-            className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white font-bold transition-all cursor-pointer shadow-xs disabled:bg-zinc-200 disabled:cursor-not-allowed shrink-0"
+            className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-action-hover active:bg-teal-700 active:scale-[0.98] text-white font-bold transition-colors cursor-pointer shadow-xs disabled:bg-zinc-200 disabled:cursor-not-allowed shrink-0"
           >
             {scanning ? "Mencatat..." : "Catat Hitungan"}
           </button>
@@ -701,11 +702,11 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
         {/* Table Content */}
         <div className="overflow-x-auto max-h-[460px] overflow-y-auto">
           <table className="w-full text-left border-collapse">
-            <thead className="bg-zinc-50 border-b border-zinc-200 text-[10px] font-bold uppercase tracking-wider text-zinc-600 sticky top-0 z-10">
+            <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-bold text-zinc-600 sticky top-0 z-10">
               <tr>
                 <th className="py-2.5 px-3.5">SKU / Barcode</th>
                 <th className="py-2.5 px-3.5">Nama Produk</th>
-                <th className="py-2.5 px-3.5 text-center">Stok Sistem (Freeze)</th>
+                <th className="py-2.5 px-3.5 text-center">Stok sistem</th>
                 <th className="py-2.5 px-3.5 text-center">Hitungan Fisik</th>
                 <th className="py-2.5 px-3.5 text-center">Selisih Unit</th>
                 <th className="py-2.5 px-3.5 text-right">Nilai Selisih (HPP)</th>
@@ -736,7 +737,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
                     >
                       <td className="py-2.5 px-3.5 font-mono">
                         <div className="font-bold text-zinc-900">{item.sku}</div>
-                        <div className="text-[10px] text-zinc-400">
+                        <div className="text-xs text-zinc-400">
                           {item.barcode || "Tanpa Barcode"}
                         </div>
                       </td>
@@ -744,7 +745,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
                         <div className="font-semibold text-zinc-900">
                           {item.product_name}
                         </div>
-                        <div className="text-[10px] text-zinc-400">
+                        <div className="text-xs text-zinc-400">
                           Satuan: {item.unit} • HPP:{" "}
                           {formatRupiah(item.cost_price_snapshot)}
                         </div>
@@ -795,7 +796,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
                       </td>
                       <td className="py-2.5 px-3.5 text-center font-mono font-bold">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] ${
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs ${
                             isDeficit
                               ? "bg-rose-100 text-rose-800"
                               : isSurplus
@@ -828,11 +829,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
 
       {/* Admin Authorization PIN Modal to Commit Opname */}
       {commitModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 backdrop-blur-xs p-4"
-        >
+        <ModalDialog aria-label="Otorisasi opname fisik" onDismiss={committing ? undefined : () => setCommitModalOpen(false)}>
           <div className="bg-white rounded-2xl shadow-2xl border border-zinc-200 w-full max-w-md overflow-hidden">
             <div className="bg-teal-700 text-white p-5 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -889,14 +886,14 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
               </div>
 
               <div>
-                <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                <label className="block font-bold text-zinc-600 mb-1">
                   Masukkan PIN Admin Otorisasi *
                 </label>
                 <div className="relative">
                   <input
                     type="password"
                     required
-                    autoFocus
+                    data-dialog-focus
                     maxLength={10}
                     value={adminPin}
                     onChange={(e) => setAdminPin(e.target.value)}
@@ -919,14 +916,14 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
                 <button
                   type="submit"
                   disabled={committing || !adminPin.trim()}
-                  className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 text-white font-bold transition-all cursor-pointer shadow-xs disabled:bg-zinc-300 text-xs"
+                  className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-action-hover active:bg-teal-700 text-white font-bold transition-colors cursor-pointer shadow-xs disabled:bg-zinc-300 text-xs"
                 >
                   {committing ? "Menyinkronkan..." : "Otorisasi & Komit Stok"}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </ModalDialog>
       )}
     </div>
   );

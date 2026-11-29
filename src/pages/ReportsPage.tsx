@@ -43,7 +43,7 @@ export const ReportsPage: React.FC = () => {
   const {
     openReceiptPreview,
     previewShiftReport,
-    previewOutcome,
+    previewShiftOutcome,
     closeShiftReportPreview,
     terminalStatus,
   } = useTerminal();
@@ -233,7 +233,7 @@ export const ReportsPage: React.FC = () => {
       title: "Inventaris & Nilai Stok",
       subtitle: "Valuasi total modal HPP vs harga retail & rekap mutasi",
       badge: "Laporan Stok",
-      icon: <Boxes className="w-4 h-4 text-amber-600" />,
+      icon: <Boxes className="w-4 h-4 text-ink-warning" />,
     },
     {
       id: "SALES",
@@ -256,24 +256,11 @@ export const ReportsPage: React.FC = () => {
     : reportModules;
 
   return (
-    <div className="flex-1 overflow-y-auto p-6 bg-zinc-100/70 space-y-5">
+    <div className="flex-1 overflow-y-auto p-4 bg-zinc-100/70 space-y-3 lg:p-5">
       {/* Header Pusat Laporan */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[10.5px] font-bold bg-teal-100 text-teal-800 border border-teal-200 uppercase tracking-wider">
-              {user?.role === "ADMIN"
-                ? "Hak Akses Penuh: Admin"
-                : user?.role === "STOCK"
-                ? "Petugas Stok"
-                : "Petugas Laporan"}
-            </span>
-            <span className="text-xs text-zinc-400">•</span>
-            <span className="text-xs font-semibold text-zinc-500">
-              Pusat Laporan Lengkap Mudita Mart
-            </span>
-          </div>
-          <h1 className="text-xl font-extrabold text-zinc-900 tracking-tight mt-1">
+          <h1 className="text-xl font-bold text-zinc-900 tracking-tight">
             {headerInfo.title}
           </h1>
           <p className="text-xs text-zinc-500 mt-0.5">
@@ -286,7 +273,7 @@ export const ReportsPage: React.FC = () => {
             type="button"
             onClick={() => void handleExportExcel()}
             disabled={!report || loading}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-800 text-xs font-bold shadow-2xs transition-all cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-800 text-xs font-bold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
             title="Ekspor Laporan Penjualan 2-Sheet (Ringkasan & Rincian) ke format Excel (.xlsx)"
           >
             <Download className="w-4 h-4 text-emerald-600" />
@@ -304,7 +291,7 @@ export const ReportsPage: React.FC = () => {
               key={mod.id}
               type="button"
               onClick={() => setActiveReportTab(mod.id)}
-              className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
+              className={`text-left p-3.5 rounded-2xl border transition-colors cursor-pointer flex flex-col justify-between gap-2.5 ${
                 isActive
                   ? "bg-white border-teal-600 shadow-md ring-2 ring-teal-500/20"
                   : "bg-white/80 border-zinc-200/90 hover:border-zinc-300 hover:bg-white shadow-2xs"
@@ -321,9 +308,9 @@ export const ReportsPage: React.FC = () => {
                   {mod.icon}
                 </div>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                     isActive
-                      ? "bg-teal-600 text-white"
+                      ? "bg-action text-white"
                       : "bg-zinc-100 text-zinc-600 border border-zinc-200"
                   }`}
                 >
@@ -338,7 +325,7 @@ export const ReportsPage: React.FC = () => {
                 >
                   {mod.title}
                 </h3>
-                <p className="text-[11px] text-zinc-500 line-clamp-2 mt-0.5 leading-snug">
+                <p className="text-xs text-zinc-500 line-clamp-2 mt-0.5 leading-snug">
                   {mod.subtitle}
                 </p>
               </div>
@@ -370,35 +357,38 @@ export const ReportsPage: React.FC = () => {
       <div className="bg-white rounded-2xl border border-zinc-200 p-4 flex flex-wrap items-end justify-between gap-4 shadow-2xs">
         <div className="flex flex-wrap items-end gap-3 text-xs">
           <div>
-            <label className="block font-bold uppercase tracking-wider text-zinc-500 mb-1">
-              Dari Tanggal
+            <label htmlFor="report-start" className="block font-bold text-zinc-500 mb-1">
+              Dari tanggal
             </label>
             <input
+              id="report-start"
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="px-3 py-2 border border-zinc-300 rounded-xl font-mono text-zinc-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+              className="px-3 py-2 border border-zinc-300 rounded-xl font-mono text-zinc-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
             />
           </div>
           <div>
-            <label className="block font-bold uppercase tracking-wider text-zinc-500 mb-1">
-              Sampai Tanggal
+            <label htmlFor="report-end" className="block font-bold text-zinc-500 mb-1">
+              Sampai tanggal
             </label>
             <input
+              id="report-end"
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="px-3 py-2 border border-zinc-300 rounded-xl font-mono text-zinc-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+              className="px-3 py-2 border border-zinc-300 rounded-xl font-mono text-zinc-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
             />
           </div>
           <div>
-            <label className="block font-bold uppercase tracking-wider text-zinc-500 mb-1">
-              Filter Kasir
+            <label htmlFor="report-cashier" className="block font-bold text-zinc-500 mb-1">
+              Filter kasir
             </label>
             <select
+              id="report-cashier"
               value={cashierId}
               onChange={(e) => setCashierId(e.target.value)}
-              className="px-3 py-2 border border-zinc-300 rounded-xl bg-white text-zinc-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all"
+              className="px-3 py-2 border border-zinc-300 rounded-xl bg-white text-zinc-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
             >
               <option value="">Semua Kasir</option>
               {users.map((u) => (
@@ -409,108 +399,118 @@ export const ReportsPage: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="block font-bold uppercase tracking-wider text-zinc-500 mb-1">
-              Filter Terminal
+            <label htmlFor="report-terminal" className="block font-bold text-zinc-500 mb-1">
+              Filter terminal
             </label>
             <input
+              id="report-terminal"
               type="text"
               value={terminalName}
               onChange={(e) => setTerminalName(e.target.value)}
               placeholder="Semua Terminal..."
-              className="px-3 py-2 border border-zinc-300 rounded-xl text-zinc-900 w-40 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all placeholder:text-zinc-400"
+              className="px-3 py-2 border border-zinc-300 rounded-xl text-zinc-900 w-40 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors placeholder:text-ink-muted"
             />
           </div>
         </div>
 
         {/* Date Presets */}
-        <div className="flex items-center gap-1.5 text-xs">
-          <Calendar className="w-4 h-4 text-zinc-400 mr-1" />
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <Calendar className="w-4 h-4 text-ink-muted mr-1" />
           <button
             type="button"
             onClick={() => applyPreset("TODAY")}
-            className="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200/80 active:bg-zinc-200 active:scale-[0.98] font-bold text-zinc-700 transition-all cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200/80 active:bg-zinc-200 active:scale-[0.98] font-bold text-zinc-700 transition-colors cursor-pointer"
           >
             Hari Ini
           </button>
           <button
             type="button"
             onClick={() => applyPreset("YESTERDAY")}
-            className="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200/80 active:bg-zinc-200 active:scale-[0.98] font-bold text-zinc-700 transition-all cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200/80 active:bg-zinc-200 active:scale-[0.98] font-bold text-zinc-700 transition-colors cursor-pointer"
           >
             Kemarin
           </button>
           <button
             type="button"
             onClick={() => applyPreset("7DAYS")}
-            className="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200/80 active:bg-zinc-200 active:scale-[0.98] font-bold text-zinc-700 transition-all cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200/80 active:bg-zinc-200 active:scale-[0.98] font-bold text-zinc-700 transition-colors cursor-pointer"
           >
             7 Hari
           </button>
           <button
             type="button"
             onClick={() => applyPreset("MONTH")}
-            className="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200/80 active:bg-zinc-200 active:scale-[0.98] font-bold text-zinc-700 transition-all cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200/80 active:bg-zinc-200 active:scale-[0.98] font-bold text-zinc-700 transition-colors cursor-pointer"
           >
             Bulan Ini
           </button>
         </div>
       </div>
 
+      {report && (
+        <p className="text-sm font-semibold text-zinc-800">
+          Periode laporan{" "}
+          <time dateTime={report.start_date}>{report.start_date.split("-").reverse().join("/")}</time>
+          {" sampai "}
+          <time dateTime={report.end_date}>{report.end_date.split("-").reverse().join("/")}</time>
+        </p>
+      )}
+
       {/* Financial Summary KPI Cards */}
       {report && (
-        <div className="grid grid-cols-5 gap-3">
-          <div className="bg-emerald-700 text-white rounded-2xl p-4 shadow-xs border border-emerald-800">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-100">
-              Omzet Bersih (Net Sales)
+        <div className="ops-metrics">
+          <div className="bg-emerald-700 text-white rounded-xl p-3 border border-emerald-800">
+            <div className="text-xs font-bold text-emerald-100">
+              Omzet bersih
             </div>
             <div className="text-2xl font-black font-mono text-amber-300 mt-1 tabular-nums">
               {formatRupiah(report.net_sales)}
             </div>
-            <div className="text-[11px] text-emerald-100/90 mt-1 font-mono">
+            <div className="text-xs text-emerald-100/90 mt-1 font-mono">
               Kotor: {formatRupiah(report.gross_sales)}
             </div>
           </div>
 
           <div className="bg-white rounded-2xl border border-zinc-200 p-4 shadow-2xs">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+            <div className="text-xs font-bold text-zinc-500">
               Total Diskon Diberikan
             </div>
-            <div className="text-2xl font-extrabold font-mono text-amber-600 mt-1 tabular-nums">
+            <div className="text-2xl font-extrabold font-mono text-ink-warning mt-1 tabular-nums">
               {formatRupiah(report.total_discount)}
             </div>
-            <div className="text-[11px] text-zinc-400 mt-1">
+            <div className="text-xs text-ink-muted mt-1">
               Potongan harga item
             </div>
           </div>
 
           <div className="bg-white rounded-2xl border border-zinc-200 p-4 shadow-2xs">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-              Total Modal (HPP / COGS)
+            <div className="text-xs font-bold text-zinc-500">
+              Total harga pokok
             </div>
             <div className="text-2xl font-extrabold font-mono text-zinc-800 mt-1 tabular-nums">
               {formatRupiah(report.total_cogs)}
             </div>
-            <div className="text-[11px] text-zinc-400 mt-1">
+            <div className="text-xs text-ink-muted mt-1">
               Snapshot cost_price_snapshot
             </div>
           </div>
 
           <div className="bg-emerald-950/5 border border-emerald-200/80 rounded-2xl p-4 shadow-2xs">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1">
+            <div className="text-xs font-bold text-emerald-800 flex items-center gap-1">
               <TrendingUp className="w-3.5 h-3.5" />
-              Laba Kotor (Gross Profit)
+              Laba kotor
             </div>
             <div className="text-2xl font-extrabold font-mono text-emerald-700 mt-1 tabular-nums">
               {formatRupiah(report.gross_profit)}
             </div>
-            <div className="text-[11px] text-emerald-700 mt-1 font-semibold">
+            <div className="text-xs text-emerald-700 mt-1 font-semibold">
               Omzet Bersih − Total HPP
             </div>
           </div>
 
           <div className="bg-white rounded-2xl border border-zinc-200 p-4 shadow-2xs">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-              Volume Transaksi
+            <div className="text-xs font-bold text-zinc-500">
+              Jumlah transaksi
             </div>
             <div className="text-2xl font-extrabold font-mono text-zinc-900 mt-1 tabular-nums">
               {report.completed_sales_count}{" "}
@@ -518,7 +518,7 @@ export const ReportsPage: React.FC = () => {
                 Sukses
               </span>
             </div>
-            <div className="text-[11px] text-rose-600 mt-1 font-semibold">
+            <div className="text-xs text-rose-600 mt-1 font-semibold">
               Transaksi Void: {report.voided_sales_count}
             </div>
           </div>
@@ -534,7 +534,7 @@ export const ReportsPage: React.FC = () => {
               Produk Terlaris Periode Ini
             </div>
             <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-zinc-50 border-b border-zinc-200 text-[11px] font-bold uppercase text-zinc-500 tracking-wider">
+              <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-bold text-zinc-500 tracking-wider">
                 <tr>
                   <th className="py-2.5 px-4">Produk</th>
                   <th className="py-2.5 px-4 text-right">Terjual</th>
@@ -545,7 +545,7 @@ export const ReportsPage: React.FC = () => {
               <tbody className="divide-y divide-zinc-100">
                 {report.top_products.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-6 text-center text-zinc-400">
+                    <td colSpan={4} className="py-6 text-center text-ink-muted">
                       Belum ada data penjualan produk pada periode ini.
                     </td>
                   </tr>
@@ -556,7 +556,7 @@ export const ReportsPage: React.FC = () => {
                         <div className="font-bold text-zinc-900">
                           {tp.product_name}
                         </div>
-                        <div className="font-mono text-[11px] text-zinc-400">
+                        <div className="font-mono text-xs text-ink-muted">
                           {tp.sku}
                         </div>
                       </td>
@@ -589,7 +589,7 @@ export const ReportsPage: React.FC = () => {
             </div>
             <div className="max-h-64 overflow-y-auto divide-y divide-zinc-100 text-xs">
               {report.low_stock_products.length === 0 ? (
-                <div className="py-8 text-center text-zinc-400">
+                <div className="py-8 text-center text-ink-muted">
                   Seluruh stok produk berada di atas batas aman (&gt; 5).
                 </div>
               ) : (
@@ -602,7 +602,7 @@ export const ReportsPage: React.FC = () => {
                       <div className="font-bold text-zinc-900">
                         {prod.product_name}
                       </div>
-                      <div className="font-mono text-[11px] text-zinc-400">
+                      <div className="font-mono text-xs text-ink-muted">
                         SKU: {prod.sku} • {prod.category_name}
                       </div>
                     </div>
@@ -632,7 +632,7 @@ export const ReportsPage: React.FC = () => {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-zinc-50 border-b border-zinc-200 text-[11px] font-bold uppercase tracking-wider text-zinc-600">
+            <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-bold text-zinc-600">
               <tr>
                 <th className="py-3 px-4">No. Struk</th>
                 <th className="py-3 px-4">Waktu</th>
@@ -680,7 +680,7 @@ export const ReportsPage: React.FC = () => {
                           <div className="font-bold text-zinc-800">
                             {sale.cashier_name_snapshot}
                           </div>
-                          <div className="text-[11px] text-zinc-500">
+                          <div className="text-xs text-zinc-500">
                             {sale.terminal_name}
                           </div>
                         </td>
@@ -695,7 +695,7 @@ export const ReportsPage: React.FC = () => {
                         <td
                           className={`py-3 px-4 text-right font-mono font-extrabold tabular-nums ${
                             isVoided
-                              ? "line-through text-zinc-400"
+                              ? "line-through text-ink-muted"
                               : "text-zinc-900"
                           }`}
                         >
@@ -703,7 +703,7 @@ export const ReportsPage: React.FC = () => {
                         </td>
                         <td className="py-3 px-4 text-center">
                           <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                            className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
                               isVoided
                                 ? "bg-rose-50 border border-rose-200/60 text-rose-700"
                                 : "bg-emerald-50 border border-emerald-200/60 text-emerald-800"
@@ -719,7 +719,7 @@ export const ReportsPage: React.FC = () => {
                               onClick={() =>
                                 setExpandedSaleId(isExpanded ? null : sale.id)
                               }
-                              className="p-1.5 rounded-lg border border-zinc-200 hover:bg-zinc-100 active:bg-zinc-200 active:scale-[0.98] text-zinc-700 transition-all cursor-pointer"
+                              className="p-1.5 rounded-lg border border-zinc-200 hover:bg-zinc-100 active:bg-zinc-200 active:scale-[0.98] text-zinc-700 transition-colors cursor-pointer"
                               title="Lihat Rincian Item"
                             >
                               <Eye className="w-3.5 h-3.5" />
@@ -728,7 +728,7 @@ export const ReportsPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => void handleReprint(sale.id)}
-                                className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 active:scale-[0.98] text-white transition-all cursor-pointer shadow-2xs"
+                                className="p-1.5 rounded-lg bg-action hover:bg-emerald-700 active:bg-emerald-800 active:scale-[0.98] text-white transition-colors cursor-pointer shadow-2xs"
                                 title="Cetak Ulang Struk"
                               >
                                 <Printer className="w-3.5 h-3.5" />
@@ -738,7 +738,7 @@ export const ReportsPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => setVoidTarget(sale)}
-                                className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 active:bg-rose-200 active:scale-[0.98] border border-rose-200 text-rose-700 transition-all cursor-pointer"
+                                className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 active:bg-rose-200 active:scale-[0.98] border border-rose-200 text-rose-700 transition-colors cursor-pointer"
                                 title="Void Transaksi (Hari Ini)"
                               >
                                 <Ban className="w-3.5 h-3.5" />
@@ -821,7 +821,7 @@ export const ReportsPage: React.FC = () => {
       {/* Shift Report Preview & Reprint Modal */}
       <ShiftReportPreviewModal
         report={previewShiftReport}
-        outcome={previewOutcome}
+        outcome={previewShiftOutcome}
         onClose={closeShiftReportPreview}
       />
     </div>

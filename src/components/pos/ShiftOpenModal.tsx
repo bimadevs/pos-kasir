@@ -1,3 +1,4 @@
+import { ModalDialog } from "../layout/ModalDialog";
 import React, { useEffect, useRef, useState } from "react";
 import { AlertCircle, Banknote, LogOut, Sparkles, Store, WifiOff } from "lucide-react";
 import { ipc } from "../../services/ipc";
@@ -79,11 +80,9 @@ export const ShiftOpenModal: React.FC<ShiftOpenModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/70 backdrop-blur-xs animate-in fade-in duration-200">
+    <ModalDialog aria-label="Buka shift kasir" onDismiss={isBarrier || submitting ? undefined : onClose}>
       <div
         className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-zinc-200/90 overflow-hidden flex flex-col"
-        role="dialog"
-        aria-modal="true"
       >
         {/* Header */}
         <div className="px-6 py-5 bg-gradient-to-r from-teal-700 via-teal-800 to-emerald-900 text-white flex items-center justify-between">
@@ -139,7 +138,7 @@ export const ShiftOpenModal: React.FC<ShiftOpenModalProps> = ({
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
           {!lanConnected && (
             <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2.5 text-xs text-amber-900">
-              <WifiOff className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <WifiOff className="w-4 h-4 text-ink-warning shrink-0 mt-0.5" />
               <div className="font-medium">
                 Koneksi ke Server sedang terputus. Pastikan aplikasi Server menyala — sistem akan terhubung kembali secara otomatis tanpa perlu login ulang.
               </div>
@@ -165,7 +164,7 @@ export const ShiftOpenModal: React.FC<ShiftOpenModalProps> = ({
           )}
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1.5">
+            <label className="block text-xs font-bold text-zinc-600 mb-1.5">
               Modal Awal Kas Laci (Shift Float)
             </label>
             <div className="relative">
@@ -185,7 +184,7 @@ export const ShiftOpenModal: React.FC<ShiftOpenModalProps> = ({
                     void handleSubmit();
                   }
                 }}
-                className="w-full pl-11 pr-4 py-3 bg-zinc-50 border border-zinc-300 rounded-xl text-xl font-mono font-extrabold text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-transparent transition-all shadow-inner"
+                className="w-full pl-11 pr-4 py-3 bg-zinc-50 border border-zinc-300 rounded-xl text-xl font-mono font-extrabold text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-transparent transition-colors shadow-inner"
                 placeholder="100.000"
               />
             </div>
@@ -201,7 +200,7 @@ export const ShiftOpenModal: React.FC<ShiftOpenModalProps> = ({
                     setFloatRaw(String(preset));
                     inputRef.current?.focus();
                   }}
-                  className={`py-1.5 px-2 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                  className={`py-1.5 px-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                     floatAmount === preset
                       ? "bg-teal-600 text-white border-teal-600 shadow-2xs"
                       : "bg-zinc-100 text-zinc-700 border-zinc-200 hover:bg-zinc-200"
@@ -214,7 +213,7 @@ export const ShiftOpenModal: React.FC<ShiftOpenModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1.5">
+            <label className="block text-xs font-bold text-zinc-600 mb-1.5">
               Catatan Pembukaan Shift <span className="text-zinc-400 font-normal">(Opsional)</span>
             </label>
             <input
@@ -222,7 +221,7 @@ export const ShiftOpenModal: React.FC<ShiftOpenModalProps> = ({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Contoh: Uang pecahan kecil lengkap 2rb dan 5rb"
-              className="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-300 rounded-xl text-xs text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-transparent transition-all"
+              className="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-300 rounded-xl text-xs text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-transparent transition-colors"
             />
           </div>
 
@@ -230,7 +229,7 @@ export const ShiftOpenModal: React.FC<ShiftOpenModalProps> = ({
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3.5 px-4 bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-sm rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full py-3.5 px-4 bg-action hover:bg-teal-700 text-white font-extrabold text-sm rounded-xl shadow-md hover:shadow-lg transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               {submitting ? (
                 <span>Membuka Shift...</span>
@@ -244,6 +243,6 @@ export const ShiftOpenModal: React.FC<ShiftOpenModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </ModalDialog>
   );
 };

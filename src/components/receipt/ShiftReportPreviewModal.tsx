@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import { ModalDialog } from "../layout/ModalDialog";
+import React, { useState } from "react";
 import {
   CheckCircle2,
   DollarSign,
@@ -116,17 +117,6 @@ export const ShiftReportPreviewModal: React.FC<ShiftReportPreviewModalProps> = (
   const [printing, setPrinting] = useState<boolean>(false);
   const [kickSuccess, setKickSuccess] = useState<boolean>(false);
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
-
   if (!report) return null;
 
   const isZ = report.shift.status === "CLOSED";
@@ -156,11 +146,9 @@ export const ShiftReportPreviewModal: React.FC<ShiftReportPreviewModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/70 backdrop-blur-xs animate-in fade-in duration-200">
+    <ModalDialog aria-label="Pratinjau laporan shift" onDismiss={onClose}>
       <div
         className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-zinc-200/90 overflow-hidden flex flex-col max-h-[90vh]"
-        role="dialog"
-        aria-modal="true"
       >
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-zinc-800 via-zinc-900 to-black text-white flex items-center justify-between">
@@ -172,7 +160,7 @@ export const ShiftReportPreviewModal: React.FC<ShiftReportPreviewModalProps> = (
               <h2 className="text-base font-extrabold tracking-tight">
                 Pratinjau Struk {isZ ? "Laporan Z (Tutup Shift)" : "Laporan X (Audit Sementara)"}
               </h2>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-xs text-zinc-400">
                 Format ESC/POS 58mm/80mm Thermal Printer
               </p>
             </div>
@@ -194,7 +182,7 @@ export const ShiftReportPreviewModal: React.FC<ShiftReportPreviewModalProps> = (
               Printer: <strong>{printerName}</strong>
             </span>
           </span>
-          <span className="font-mono text-[11px] text-zinc-500">
+          <span className="font-mono text-xs text-zinc-500">
             {paperWidth}mm • {cols} Kolom
             {leftMarginChars > 0 ? ` • +${leftMarginChars} Spasi` : ""}
           </span>
@@ -216,7 +204,7 @@ export const ShiftReportPreviewModal: React.FC<ShiftReportPreviewModalProps> = (
           <button
             type="button"
             onClick={handleKickDrawer}
-            className={`py-2.5 px-3.5 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`py-2.5 px-3.5 rounded-xl text-xs font-bold border transition-colors flex items-center gap-1.5 cursor-pointer ${
               kickSuccess
                 ? "bg-emerald-50 text-emerald-700 border-emerald-300"
                 : "bg-white text-zinc-700 border-zinc-300 hover:bg-zinc-100"
@@ -231,7 +219,7 @@ export const ShiftReportPreviewModal: React.FC<ShiftReportPreviewModalProps> = (
               type="button"
               disabled={printing}
               onClick={handlePrintAgain}
-              className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-900 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer disabled:opacity-50"
+              className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-900 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
             >
               <Printer className="w-4 h-4" />
               <span>{printing ? "Mencetak..." : "Cetak Struk"}</span>
@@ -239,13 +227,13 @@ export const ShiftReportPreviewModal: React.FC<ShiftReportPreviewModalProps> = (
             <button
               type="button"
               onClick={onClose}
-              className="py-2.5 px-5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-extrabold shadow-sm transition-all cursor-pointer"
+              className="py-2.5 px-5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-extrabold shadow-sm transition-colors cursor-pointer"
             >
               Tutup (Esc)
             </button>
           </div>
         </div>
       </div>
-    </div>
+    </ModalDialog>
   );
 };

@@ -8,6 +8,7 @@ import {
   calculateItemPrice,
   calculateUnitDiscount,
   formatRupiah,
+  parseWholeRupiah,
   updateCartItemQuantity,
 } from "./posCalculator";
 
@@ -204,5 +205,20 @@ describe("BR-04: Harga Bertingkat / Tiered Pricing (Grosir)", () => {
     expect(totals.subtotalGross).toBe(29000); // 4.000 + 25.000
     expect(totals.discountTotal).toBe(5000); // 0 + 5.000
     expect(totals.totalAmount).toBe(24000); // 4.000 + 20.000
+  });
+});
+
+
+describe("Nominal rupiah untuk pembayaran tunai", () => {
+  it.each([
+    ["160050", 160050],
+    ["0", 0],
+    ["", null],
+    ["-10", null],
+    ["10.5", null],
+    ["1e3", null],
+    ["9007199254740992", null],
+  ])("membaca %s sebagai %s", (input, expected) => {
+    expect(parseWholeRupiah(input)).toBe(expected);
   });
 });

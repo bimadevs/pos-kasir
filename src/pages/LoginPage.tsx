@@ -104,36 +104,38 @@ export const LoginPage: React.FC<{ onRepairLan?: () => void }> = ({ onRepairLan 
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
-                Username
+              <label htmlFor="login-user" className="block text-xs font-bold text-zinc-700 mb-1.5">
+                Nama pengguna
               </label>
               <div className="relative">
-                <UserCheck className="w-4 h-4 text-zinc-400 absolute left-3.5 top-3" />
+                <UserCheck className="w-4 h-4 text-ink-muted absolute left-3.5 top-3" />
                 <input
+                  id="login-user"
                   type="text"
                   required
                   autoFocus
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Ketik username (misal: admin atau kasir1)"
-                  className="w-full h-10 pl-10 pr-3.5 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all placeholder:text-zinc-400 shadow-2xs"
+                  placeholder="Contoh: kasir1"
+                  className="w-full h-10 pl-10 pr-3.5 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors placeholder:text-ink-muted shadow-2xs"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-zinc-700 uppercase tracking-wider mb-1.5">
-                Password
+              <label htmlFor="login-password" className="block text-xs font-bold text-zinc-700 mb-1.5">
+                Kata sandi
               </label>
               <div className="relative">
-                <KeyRound className="w-4 h-4 text-zinc-400 absolute left-3.5 top-3" />
+                <KeyRound className="w-4 h-4 text-ink-muted absolute left-3.5 top-3" />
                 <input
+                  id="login-password"
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full h-10 pl-10 pr-3.5 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all placeholder:text-zinc-400 shadow-2xs"
+                  className="w-full h-10 pl-10 pr-3.5 rounded-xl bg-zinc-50 border border-zinc-300 text-zinc-900 text-sm focus:bg-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-colors placeholder:text-ink-muted shadow-2xs"
                 />
               </div>
             </div>
@@ -141,10 +143,10 @@ export const LoginPage: React.FC<{ onRepairLan?: () => void }> = ({ onRepairLan 
             <button
               type="submit"
               disabled={submitting || (!isServer && !lanConnected)}
-              className="w-full mt-2 h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-[0.98] disabled:opacity-50 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-all disabled:cursor-not-allowed disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30"
+              className="w-full mt-2 h-11 px-4 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] disabled:opacity-50 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors disabled:cursor-not-allowed disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30"
             >
               <LogIn className="w-4 h-4" />
-              {submitting ? "Memverifikasi Kredensial..." : "Buka Meja Kasir"}
+              {submitting ? "Memverifikasi Kredensial..." : "Masuk"}
             </button>
           </form>
 
@@ -160,7 +162,7 @@ export const LoginPage: React.FC<{ onRepairLan?: () => void }> = ({ onRepairLan 
         </div>
       </div>
 
-      <footer className="max-w-5xl w-full mx-auto flex items-center justify-between text-xs text-zinc-400 border-t border-zinc-200 pt-4">
+      <footer className="max-w-5xl w-full mx-auto flex items-center justify-between text-xs text-ink-muted border-t border-zinc-200 pt-4">
         <span>
           Mudita Mart {APP_VERSION_LABEL} • Dikembangkan oleh{" "}
           <strong className="font-semibold text-zinc-600">BimaDev</strong> untuk

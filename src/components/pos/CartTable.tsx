@@ -68,15 +68,15 @@ export const CartTable: React.FC<CartTableProps> = ({
   if (items.length === 0) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center bg-white rounded-2xl border border-zinc-200/90 p-8 text-center select-none shadow-2xs">
-        <div className="w-14 h-14 rounded-2xl bg-zinc-100 border border-zinc-200/80 flex items-center justify-center text-zinc-400 mb-3 shadow-inner">
+        <div className="w-14 h-14 rounded-2xl bg-zinc-100 border border-zinc-200/80 flex items-center justify-center text-ink-muted mb-3 shadow-inner">
           <ShoppingBag className="w-7 h-7" />
         </div>
         <h3 className="text-base font-extrabold text-zinc-900 mb-1 tracking-tight">
-          Keranjang Belanja Kosong
+          Keranjang kosong
         </h3>
         <p className="text-xs text-zinc-500 max-w-sm leading-relaxed">
-          Scan barcode barang menggunakan <strong>USB Barcode Scanner</strong> dari mana saja, atau tekan{" "}
-          <kbd className="kbd-key">F1</kbd> untuk mencari nama / SKU barang secara manual.
+          Pindai barcode dengan pemindai USB atau tekan{" "}
+          <kbd className="kbd-key">F1</kbd> untuk mencari barang.
         </p>
       </div>
     );
@@ -84,18 +84,18 @@ export const CartTable: React.FC<CartTableProps> = ({
 
   return (
     <div className="flex-1 bg-white rounded-2xl border border-zinc-200/90 shadow-2xs overflow-hidden flex flex-col min-h-0">
-      <div className="overflow-y-auto flex-1">
-        <table className="w-full text-left border-collapse">
-          <thead className="bg-zinc-50 border-b border-zinc-200 sticky top-0 z-10 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+      <div className="flex-1 overflow-auto">
+        <table className="cart-table w-full table-fixed border-collapse text-left">
+          <thead className="bg-zinc-50 border-b border-zinc-200 sticky top-0 z-10 text-xs font-bold text-zinc-500">
             <tr>
-              <th className="py-2.5 px-3 w-10 text-center">#</th>
-              <th className="py-2.5 px-3">Nama Produk &amp; Kode</th>
-              <th className="py-2.5 px-3 w-36 text-center">
-                Qty <span className="kbd-key ml-1">F2</span>
+              <th className="w-8 px-1 py-2 text-center">#</th>
+              <th className="px-2 py-2">Barang</th>
+              <th className="w-29 px-1 py-2 text-center">
+                Jumlah <span className="kbd-key ml-1">F2</span>
               </th>
-              <th className="py-2.5 px-3 w-32 text-right">Harga</th>
-              <th className="py-2.5 px-3 w-36 text-right">Subtotal</th>
-              <th className="py-2.5 px-3 w-14 text-center">Hapus</th>
+              <th className="cart-amount-column px-2 py-2 text-right">Harga</th>
+              <th className="cart-amount-column px-2 py-2 text-right">Subtotal</th>
+              <th className="w-13 px-1 py-2 text-center">Hapus</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100 text-sm">
@@ -126,26 +126,24 @@ export const CartTable: React.FC<CartTableProps> = ({
                       : "hover:bg-zinc-50/80 border-l-4 border-l-transparent"
                   }`}
                 >
-                  <td className="py-3 px-3 text-center font-mono text-xs font-semibold text-zinc-500">
+                  <td className="px-2 py-2 text-center font-mono text-xs font-semibold text-zinc-500">
                     {idx + 1}
                   </td>
 
-                  <td className="py-3 px-3">
-                    <div className="font-bold text-zinc-900 leading-snug">
+                  <td className="px-2 py-2">
+                    <div className="font-semibold text-zinc-900 leading-snug [overflow-wrap:anywhere]">
                       {product.name}
                     </div>
-                    <div className="flex items-center gap-2 mt-0.5 text-xs text-zinc-500 font-mono flex-wrap">
-                      <span>SKU: {product.sku}</span>
-                      {product.barcode && <span>• Bar: {product.barcode}</span>}
-                      <span
-                        className={`font-sans px-1.5 py-0.2 rounded text-[11px] font-semibold border ${
-                          isAtMaxStock
-                            ? "bg-amber-50 text-amber-700 border-amber-200/70"
-                            : "bg-zinc-100 text-zinc-600 border-zinc-200/70"
-                        }`}
-                      >
-                        Sisa Stok: {product.stock} {product.unit}
-                      </span>
+                    <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-xs text-zinc-600">
+                      <span className="font-mono [overflow-wrap:anywhere]">{product.sku}</span>
+                      {isSelected && product.barcode && (
+                        <span className="font-mono [overflow-wrap:anywhere]">{product.barcode}</span>
+                      )}
+                      {(isSelected || isAtMaxStock) && (
+                        <span className={isAtMaxStock ? "font-semibold text-amber-800" : undefined}>
+                          Stok: {product.stock} {product.unit}
+                        </span>
+                      )}
                     </div>
 
                     {isTierApplied ? (
@@ -159,27 +157,28 @@ export const CartTable: React.FC<CartTableProps> = ({
                       <div className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200/70 px-2 py-0.5 rounded-md">
                         <Tag className="w-3 h-3" />
                         <span>
-                          ↳ Diskon{" "}
+                          Diskon{" "}
                           {product.discount_type === "PERCENT"
                             ? `${product.discount_value}% (${formatRupiah(unitDisc)}/${product.unit})`
                             : `${formatRupiah(unitDisc)}/${product.unit}`}
                         </span>
                       </div>
                     ) : nextTier ? (
-                      <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 bg-teal-50/70 border border-teal-200/60 px-2 py-0.2 rounded">
+                      <div className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-teal-700 bg-teal-50/70 border border-teal-200/60 px-2 py-0.2 rounded">
                         <Sparkles className="w-3 h-3 text-teal-600" />
                         <span>
-                          Tier Grosir: Beli ≥ {nextTier.min_quantity} {product.unit} jadi {formatRupiah(nextTier.tier_price)}
+                          Harga grosir mulai {nextTier.min_quantity} {product.unit} seharga {formatRupiah(nextTier.tier_price)}
                         </span>
                       </div>
                     ) : null}
                   </td>
 
-                  <td className="py-3 px-3 text-center">
+                  <td className="px-2 py-2 text-center">
                     {isEditing ? (
                       <div className="flex items-center justify-center gap-1">
                         <input
                           ref={inputRef}
+                          aria-label={`Jumlah ${product.name}`}
                           type="number"
                           min={1}
                           max={product.stock}
@@ -209,8 +208,9 @@ export const CartTable: React.FC<CartTableProps> = ({
                               onRemoveItem(product.id);
                             }
                           }}
-                          className="p-1 text-zinc-600 hover:text-zinc-900 hover:bg-white rounded-md transition-colors cursor-pointer"
-                          title="Kurangi Qty"
+                          className="size-7 inline-grid place-items-center text-zinc-600 hover:text-zinc-900 hover:bg-white rounded-md transition-colors cursor-pointer"
+                          title="Kurangi jumlah"
+                          aria-label={`Kurangi jumlah ${product.name}`}
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
@@ -221,8 +221,9 @@ export const CartTable: React.FC<CartTableProps> = ({
                             onSelectRow(idx);
                             onStartEditQty(product.id);
                           }}
-                          className="min-w-[2.25rem] px-1.5 py-0.5 font-mono font-bold text-sm text-zinc-900 hover:bg-white rounded-md tabular-nums cursor-pointer"
+                          className="min-h-7 min-w-7 px-1 font-mono font-bold text-sm text-zinc-900 hover:bg-white rounded-md tabular-nums cursor-pointer"
                           title="Klik atau tekan F2 untuk ubah jumlah"
+                          aria-label={`Ubah jumlah ${product.name}, saat ini ${quantity}`}
                         >
                           {quantity}
                         </button>
@@ -233,8 +234,9 @@ export const CartTable: React.FC<CartTableProps> = ({
                             e.stopPropagation();
                             onCommitQty(product.id, quantity + 1);
                           }}
-                          className="p-1 text-zinc-600 hover:text-zinc-900 hover:bg-white rounded-md transition-colors disabled:opacity-35 cursor-pointer"
-                          title={isAtMaxStock ? "Stok maksimum tercapai" : "Tambah Qty"}
+                          className="size-7 inline-grid place-items-center text-zinc-600 hover:text-zinc-900 hover:bg-white rounded-md transition-colors disabled:opacity-35 cursor-pointer"
+                          title={isAtMaxStock ? "Stok maksimum tercapai" : "Tambah jumlah"}
+                          aria-label={`Tambah jumlah ${product.name}`}
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -242,10 +244,10 @@ export const CartTable: React.FC<CartTableProps> = ({
                     )}
                   </td>
 
-                  <td className="py-3 px-3 text-right font-mono tabular-nums">
+                  <td className="px-2 py-2 text-right font-mono tabular-nums [overflow-wrap:anywhere]">
                     {isTierApplied ? (
                       <div>
-                        <div className="text-xs text-zinc-400 line-through">
+                        <div className="text-xs text-ink-muted line-through">
                           {formatRupiah(product.selling_price)}
                         </div>
                         <div className="font-bold text-emerald-700">
@@ -254,7 +256,7 @@ export const CartTable: React.FC<CartTableProps> = ({
                       </div>
                     ) : unitDisc > 0 ? (
                       <div>
-                        <div className="text-xs text-zinc-400 line-through">
+                        <div className="text-xs text-ink-muted line-through">
                           {formatRupiah(product.selling_price)}
                         </div>
                         <div className="font-semibold text-zinc-800">
@@ -268,19 +270,20 @@ export const CartTable: React.FC<CartTableProps> = ({
                     )}
                   </td>
 
-                  <td className="py-3 px-3 text-right font-mono font-bold text-zinc-900 tabular-nums">
+                  <td className="px-2 py-2 text-right font-mono font-bold text-zinc-900 tabular-nums [overflow-wrap:anywhere]">
                     {formatRupiah(lineTotal)}
                   </td>
 
-                  <td className="py-3 px-3 text-center">
+                  <td className="px-2 py-2 text-center">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         onRemoveItem(product.id);
                       }}
-                      className="p-1.5 text-zinc-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                      className="p-1.5 text-ink-muted hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                       title="Hapus baris (Delete)"
+                      aria-label={`Hapus ${product.name}`}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

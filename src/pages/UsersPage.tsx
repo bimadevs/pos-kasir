@@ -1,3 +1,4 @@
+import { ModalDialog } from "../components/layout/ModalDialog";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -38,7 +39,7 @@ function formatUserErrorMessage(err: unknown, username: string): string {
     return "Kata sandi login minimal 6 karakter demi keamanan akun kasir/admin.";
   }
   if (lower.includes("wajib memiliki pin") || lower.includes("pin harus berupa 4")) {
-    return "Pengguna dengan peran ADMIN wajib memiliki PIN Otorisasi Void (4–6 digit angka).";
+    return "Pengguna dengan peran ADMIN wajib memiliki PIN pembatalan transaksi (4–6 digit angka).";
   }
   if (lower.includes("tidak dapat menonaktifkan")) {
     return "Anda tidak dapat menonaktifkan akun Admin yang sedang aktif digunakan login saat ini.";
@@ -98,17 +99,10 @@ export const UsersPage: React.FC = () => {
     void loadUsers();
   }, [loadUsers]);
 
-  // Handle ESC key to dismiss modal cleanly
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && modalOpen && !saving) {
-        setModalOpen(false);
-        setModalError(null);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [modalOpen, saving]);
+  const closeUserDialog = () => {
+    setModalOpen(false);
+    setModalError(null);
+  };
 
   // Focus first input when modal opens
   useEffect(() => {
@@ -204,20 +198,20 @@ export const UsersPage: React.FC = () => {
       }
     }
 
-    // 4. Client-side Validation: PIN Otorisasi Void untuk Admin
+    // 4. Client-side Validation: PIN pembatalan transaksi untuk Admin
     if (role === "ADMIN") {
       if (!editingUser) {
         if (!trimmedPin) {
-          setModalError("Pengguna dengan peran ADMIN wajib memiliki PIN Otorisasi Void (4–6 digit angka).");
+          setModalError("Pengguna dengan peran ADMIN wajib memiliki PIN pembatalan transaksi (4–6 digit angka).");
           return;
         }
         if (trimmedPin.length < 4 || trimmedPin.length > 6 || !/^\d+$/.test(trimmedPin)) {
-          setModalError("PIN Otorisasi Void harus terdiri dari 4 hingga 6 digit angka.");
+          setModalError("PIN pembatalan transaksi harus terdiri dari 4 hingga 6 digit angka.");
           return;
         }
       } else {
         if (trimmedPin && (trimmedPin.length < 4 || trimmedPin.length > 6 || !/^\d+$/.test(trimmedPin))) {
-          setModalError("PIN Otorisasi Void harus terdiri dari 4 hingga 6 digit angka.");
+          setModalError("PIN pembatalan transaksi harus terdiri dari 4 hingga 6 digit angka.");
           return;
         }
       }
@@ -295,12 +289,12 @@ export const UsersPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-teal-600 text-white shadow-xs">
+            <div className="p-2 rounded-xl bg-action text-white shadow-xs">
               <Users className="w-5 h-5" />
             </div>
             <div>
               <h1 className="text-xl font-extrabold text-zinc-900 tracking-tight">
-                Manajemen Pengguna &amp; Peran
+                Pengguna dan peran
               </h1>
               <p className="text-xs text-zinc-500 mt-0.5">
                 Kelola hak akses 4 peran (Admin, Kasir, Petugas Stok, Petugas Laporan), reset kata sandi, dan atur PIN Admin (4–6 digit).
@@ -314,7 +308,7 @@ export const UsersPage: React.FC = () => {
             type="button"
             onClick={() => void loadUsers()}
             title="Muat ulang daftar pengguna"
-            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-xs font-bold text-zinc-700 shadow-2xs transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-xs font-bold text-zinc-700 shadow-2xs transition-colors cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             Segarkan
@@ -322,7 +316,7 @@ export const UsersPage: React.FC = () => {
           <button
             type="button"
             onClick={openCreateModal}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
           >
             <UserPlus className="w-4 h-4" />
             Tambah Pengguna Baru
@@ -352,7 +346,7 @@ export const UsersPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="text-zinc-400 hover:text-zinc-700 p-0.5 rounded cursor-pointer transition-colors"
+            className="text-ink-muted hover:text-zinc-700 p-0.5 rounded cursor-pointer transition-colors"
             aria-label="Tutup notifikasi"
           >
             <X className="w-4 h-4" />
@@ -364,7 +358,7 @@ export const UsersPage: React.FC = () => {
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
         <div className="bg-white rounded-2xl border border-zinc-200/80 p-4 shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+            <span className="text-xs font-bold text-zinc-500">
               Total Pengguna
             </span>
             <div className="p-1.5 rounded-lg bg-zinc-100 text-zinc-600">
@@ -374,14 +368,14 @@ export const UsersPage: React.FC = () => {
           <div className="mt-2 text-2xl font-black text-zinc-900 tracking-tight">
             {totalCount}
           </div>
-          <p className="text-[11px] text-zinc-400 mt-0.5">
+          <p className="text-xs text-ink-muted mt-0.5">
             Akun terdaftar
           </p>
         </div>
 
         <div className="bg-white rounded-2xl border border-zinc-200/80 p-4 shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+            <span className="text-xs font-bold text-emerald-700">
               Kasir
             </span>
             <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100">
@@ -391,31 +385,31 @@ export const UsersPage: React.FC = () => {
           <div className="mt-2 text-2xl font-black text-zinc-900 tracking-tight">
             {cashierCount}
           </div>
-          <p className="text-[11px] text-zinc-500 mt-0.5">
+          <p className="text-xs text-zinc-500 mt-0.5">
             Terminal kasir POS
           </p>
         </div>
 
         <div className="bg-white rounded-2xl border border-zinc-200/80 p-4 shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+            <span className="text-xs font-bold text-amber-700">
               Petugas Stok
             </span>
-            <div className="p-1.5 rounded-lg bg-amber-50 text-amber-600 border border-amber-100">
+            <div className="p-1.5 rounded-lg bg-amber-50 text-ink-warning border border-amber-100">
               <Package className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-2 text-2xl font-black text-zinc-900 tracking-tight">
             {stockCount}
           </div>
-          <p className="text-[11px] text-zinc-500 mt-0.5">
+          <p className="text-xs text-zinc-500 mt-0.5">
             Katalog &amp; fisik gudang
           </p>
         </div>
 
         <div className="bg-white rounded-2xl border border-zinc-200/80 p-4 shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
+            <span className="text-xs font-bold text-indigo-700">
               Petugas Laporan
             </span>
             <div className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100">
@@ -425,14 +419,14 @@ export const UsersPage: React.FC = () => {
           <div className="mt-2 text-2xl font-black text-zinc-900 tracking-tight">
             {reporterCount}
           </div>
-          <p className="text-[11px] text-zinc-500 mt-0.5">
+          <p className="text-xs text-zinc-500 mt-0.5">
             Analisis keuangan &amp; laba
           </p>
         </div>
 
         <div className="bg-white rounded-2xl border border-zinc-200/80 p-4 shadow-2xs col-span-2 sm:col-span-1">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
+            <span className="text-xs font-bold text-teal-700">
               Admin &amp; PIN
             </span>
             <div className="p-1.5 rounded-lg bg-teal-50 text-teal-600 border border-teal-100">
@@ -440,9 +434,9 @@ export const UsersPage: React.FC = () => {
             </div>
           </div>
           <div className="mt-2 text-2xl font-black text-zinc-900 tracking-tight">
-            {adminCount} <span className="text-xs font-semibold text-zinc-400">({adminWithPinCount} PIN)</span>
+            {adminCount} <span className="text-xs font-semibold text-ink-muted">({adminWithPinCount} PIN)</span>
           </div>
-          <p className="text-[11px] text-zinc-500 mt-0.5">
+          <p className="text-xs text-zinc-500 mt-0.5">
             Akses penuh &amp; otorisasi
           </p>
         </div>
@@ -453,19 +447,19 @@ export const UsersPage: React.FC = () => {
         {/* Table Filter Toolbar */}
         <div className="p-4 border-b border-zinc-200/80 bg-zinc-50/50 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari nama lengkap atau username..."
-              className="w-full pl-9 pr-8 py-2 text-xs border border-zinc-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 text-zinc-900 placeholder:text-zinc-400 transition-all"
+              className="w-full pl-9 pr-8 py-2 text-xs border border-zinc-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 text-zinc-900 placeholder:text-ink-muted transition-colors"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 p-0.5 rounded cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-zinc-600 p-0.5 rounded cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -478,7 +472,7 @@ export const UsersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setRoleFilter("ALL")}
-                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                   roleFilter === "ALL"
                     ? "bg-white text-zinc-900 shadow-2xs font-bold"
                     : "text-zinc-600 hover:text-zinc-900"
@@ -489,7 +483,7 @@ export const UsersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setRoleFilter("ADMIN")}
-                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                   roleFilter === "ADMIN"
                     ? "bg-white text-teal-700 shadow-2xs font-bold"
                     : "text-zinc-600 hover:text-zinc-900"
@@ -500,7 +494,7 @@ export const UsersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setRoleFilter("CASHIER")}
-                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                   roleFilter === "CASHIER"
                     ? "bg-white text-emerald-700 shadow-2xs font-bold"
                     : "text-zinc-600 hover:text-zinc-900"
@@ -511,7 +505,7 @@ export const UsersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setRoleFilter("STOCK")}
-                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                   roleFilter === "STOCK"
                     ? "bg-white text-amber-700 shadow-2xs font-bold"
                     : "text-zinc-600 hover:text-zinc-900"
@@ -522,7 +516,7 @@ export const UsersPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setRoleFilter("REPORTER")}
-                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                   roleFilter === "REPORTER"
                     ? "bg-white text-indigo-700 shadow-2xs font-bold"
                     : "text-zinc-600 hover:text-zinc-900"
@@ -548,13 +542,13 @@ export const UsersPage: React.FC = () => {
         {/* Users Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
-            <thead className="bg-zinc-50 border-b border-zinc-200 text-[11px] font-bold uppercase tracking-wider text-zinc-600">
+            <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-bold text-zinc-600">
               <tr>
                 <th className="py-3.5 px-5">Nama Pengguna</th>
                 <th className="py-3.5 px-5">Username</th>
-                <th className="py-3.5 px-5">Peran (Role)</th>
-                <th className="py-3.5 px-5">PIN Otorisasi Void</th>
-                <th className="py-3.5 px-5">Status Akun</th>
+                <th className="py-3.5 px-5">Peran</th>
+                <th className="py-3.5 px-5">PIN pembatalan transaksi</th>
+                <th className="py-3.5 px-5">Status akun</th>
                 <th className="py-3.5 px-5">Dibuat Pada</th>
                 <th className="py-3.5 px-5 text-center">Tindakan</th>
               </tr>
@@ -573,13 +567,13 @@ export const UsersPage: React.FC = () => {
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-zinc-500">
                     <div className="max-w-sm mx-auto flex flex-col items-center gap-2">
-                      <div className="p-3 rounded-full bg-zinc-100 text-zinc-400">
+                      <div className="p-3 rounded-full bg-zinc-100 text-ink-muted">
                         <Users className="w-6 h-6" />
                       </div>
                       <p className="font-bold text-zinc-700 text-sm">
                         {users.length === 0 ? "Belum ada akun pengguna" : "Tidak ada akun yang sesuai"}
                       </p>
-                      <p className="text-xs text-zinc-400">
+                      <p className="text-xs text-ink-muted">
                         {users.length === 0
                           ? "Silakan klik tombol '+ Tambah Pengguna Baru' untuk membuat kasir pertama Anda."
                           : "Coba ubah kata kunci pencarian atau sesuaikan filter peran/status di atas."}
@@ -616,12 +610,12 @@ export const UsersPage: React.FC = () => {
                           <div className="font-bold text-zinc-900 text-sm flex items-center gap-1.5">
                             {u.full_name}
                             {isCurrent && (
-                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold">
+                              <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold">
                                 Anda
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-zinc-400 md:hidden font-mono mt-0.5">
+                          <div className="text-xs text-ink-muted md:hidden font-mono mt-0.5">
                             @{u.username}
                           </div>
                         </div>
@@ -633,7 +627,7 @@ export const UsersPage: React.FC = () => {
 
                       <td className="py-3.5 px-5">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
                             u.role === "ADMIN"
                               ? "bg-teal-50 text-teal-700 border-teal-200/80"
                               : u.role === "STOCK"
@@ -646,7 +640,7 @@ export const UsersPage: React.FC = () => {
                           {u.role === "ADMIN" ? (
                             <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
                           ) : u.role === "STOCK" ? (
-                            <Package className="w-3.5 h-3.5 text-amber-600" />
+                            <Package className="w-3.5 h-3.5 text-ink-warning" />
                           ) : u.role === "REPORTER" ? (
                             <BarChart3 className="w-3.5 h-3.5 text-indigo-600" />
                           ) : (
@@ -671,12 +665,12 @@ export const UsersPage: React.FC = () => {
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200/70">
-                              <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                              <AlertTriangle className="w-3.5 h-3.5 text-ink-warning" />
                               Belum Diatur (Wajib)
                             </span>
                           )
                         ) : (
-                          <span className="text-zinc-400 text-xs font-medium">
+                          <span className="text-ink-muted text-xs font-medium">
                             Tidak Diperlukan
                           </span>
                         )}
@@ -684,7 +678,7 @@ export const UsersPage: React.FC = () => {
 
                       <td className="py-3.5 px-5">
                         <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold ${
                             u.is_active
                               ? "bg-emerald-50 border border-emerald-200 text-emerald-800"
                               : "bg-zinc-100 border border-zinc-200 text-zinc-600"
@@ -699,7 +693,7 @@ export const UsersPage: React.FC = () => {
                         </span>
                       </td>
 
-                      <td className="py-3.5 px-5 font-mono text-zinc-500 text-[11px]">
+                      <td className="py-3.5 px-5 font-mono text-zinc-500 text-xs">
                         {formatDateTimeId(u.created_at)}
                       </td>
 
@@ -707,7 +701,7 @@ export const UsersPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => openEditModal(u)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] hover:border-teal-300 text-zinc-700 hover:text-teal-700 font-semibold transition-all cursor-pointer text-xs shadow-2xs"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] hover:border-teal-300 text-zinc-700 hover:text-teal-700 font-semibold transition-colors cursor-pointer text-xs shadow-2xs"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                           Edit Akun
@@ -724,20 +718,12 @@ export const UsersPage: React.FC = () => {
 
       {/* Modal Add / Edit User */}
       {modalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="user-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/40 backdrop-blur-xs p-4 overflow-y-auto animate-in fade-in duration-150"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !saving) {
-              setModalOpen(false);
-              setModalError(null);
-            }
-          }}
-        >
+        <ModalDialog aria-label={editingUser ? "Edit akun" : "Tambah akun"} onDismiss={saving ? undefined : closeUserDialog}
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !saving) closeUserDialog();
+          }}>
           <div
-            className="bg-white rounded-2xl shadow-2xl border border-zinc-200/80 w-full max-w-lg overflow-hidden my-auto transform transition-all"
+            className="bg-white rounded-2xl shadow-2xl border border-zinc-200/80 w-full max-w-lg overflow-hidden my-auto transform transition-colors"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -797,7 +783,7 @@ export const UsersPage: React.FC = () => {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                      <h4 className="font-bold text-xs text-rose-950 uppercase tracking-wider">
+                      <h4 className="font-bold text-xs text-rose-950">
                         Gagal Menyimpan Akun
                       </h4>
                       <button
@@ -812,7 +798,7 @@ export const UsersPage: React.FC = () => {
                     <p className="text-xs text-rose-800 mt-1 font-semibold leading-relaxed">
                       {modalError}
                     </p>
-                    <p className="text-[11px] text-rose-600 mt-1">
+                    <p className="text-xs text-rose-600 mt-1">
                       Silakan periksa kembali data isian di bawah ini dan coba lagi.
                     </p>
                   </div>
@@ -821,7 +807,7 @@ export const UsersPage: React.FC = () => {
 
               {/* Input: Nama Lengkap */}
               <div>
-                <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                <label className="block font-bold text-zinc-600 mb-1">
                   Nama Lengkap Pengguna <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -834,17 +820,17 @@ export const UsersPage: React.FC = () => {
                     if (modalError) setModalError(null);
                   }}
                   placeholder="Contoh: Budi Santoso / Siti Rahmawati"
-                  className="w-full px-3.5 py-2.5 text-xs border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 text-zinc-900 transition-all placeholder:text-zinc-400"
+                  className="w-full px-3.5 py-2.5 text-xs border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 text-zinc-900 transition-colors placeholder:text-ink-muted"
                 />
               </div>
 
               {/* Grid: Username & Peran Selection */}
               <div>
-                <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                <label className="block font-bold text-zinc-600 mb-1">
                   Username Login <span className="text-rose-500">*</span>
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-zinc-400 font-bold">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-ink-muted font-bold">
                     @
                   </span>
                   <input
@@ -857,17 +843,17 @@ export const UsersPage: React.FC = () => {
                       if (modalError) setModalError(null);
                     }}
                     placeholder="kasir1"
-                    className="w-full pl-8 pr-3.5 py-2.5 font-mono text-xs border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 text-zinc-900 transition-all placeholder:text-zinc-400"
+                    className="w-full pl-8 pr-3.5 py-2.5 font-mono text-xs border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 text-zinc-900 transition-colors placeholder:text-ink-muted"
                   />
                 </div>
-                <p className="text-[11px] text-zinc-400 mt-1">
+                <p className="text-xs text-ink-muted mt-1">
                   Digunakan untuk otentikasi login kasir (minimal 3 karakter alfanumerik tanpa spasi).
                 </p>
               </div>
 
               {/* Role Selection Cards */}
               <div>
-                <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1.5">
+                <label className="block font-bold text-zinc-600 mb-1.5">
                   Hak Akses Peran (Role) <span className="text-rose-500">*</span>
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -877,7 +863,7 @@ export const UsersPage: React.FC = () => {
                       setRole("CASHIER");
                       if (modalError) setModalError(null);
                     }}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                    className={`p-3 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between ${
                       role === "CASHIER"
                         ? "bg-emerald-50/60 border-emerald-500 ring-2 ring-emerald-500/20"
                         : "bg-zinc-50 border-zinc-200 hover:bg-zinc-100/70"
@@ -900,7 +886,7 @@ export const UsersPage: React.FC = () => {
                         )}
                       </span>
                     </div>
-                    <p className="text-[11px] text-zinc-500 leading-tight">
+                    <p className="text-xs text-zinc-500 leading-tight">
                       Akses kasir POS, transaksi tunai, cetak struk, dan buka/tutup shift kasir.
                     </p>
                   </button>
@@ -911,7 +897,7 @@ export const UsersPage: React.FC = () => {
                       setRole("STOCK");
                       if (modalError) setModalError(null);
                     }}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                    className={`p-3 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between ${
                       role === "STOCK"
                         ? "bg-amber-50/60 border-amber-500 ring-2 ring-amber-500/20"
                         : "bg-zinc-50 border-zinc-200 hover:bg-zinc-100/70"
@@ -919,7 +905,7 @@ export const UsersPage: React.FC = () => {
                   >
                     <div className="flex items-center justify-between mb-1">
                       <span className="font-extrabold text-xs text-zinc-900 flex items-center gap-1.5">
-                        <Package className="w-4 h-4 text-amber-600" />
+                        <Package className="w-4 h-4 text-ink-warning" />
                         PETUGAS STOK
                       </span>
                       <span
@@ -934,7 +920,7 @@ export const UsersPage: React.FC = () => {
                         )}
                       </span>
                     </div>
-                    <p className="text-[11px] text-zinc-500 leading-tight">
+                    <p className="text-xs text-zinc-500 leading-tight">
                       Kelola master produk, harga modal, barang masuk, dan penyesuaian stok fisik.
                     </p>
                   </button>
@@ -945,7 +931,7 @@ export const UsersPage: React.FC = () => {
                       setRole("REPORTER");
                       if (modalError) setModalError(null);
                     }}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                    className={`p-3 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between ${
                       role === "REPORTER"
                         ? "bg-indigo-50/60 border-indigo-500 ring-2 ring-indigo-500/20"
                         : "bg-zinc-50 border-zinc-200 hover:bg-zinc-100/70"
@@ -968,7 +954,7 @@ export const UsersPage: React.FC = () => {
                         )}
                       </span>
                     </div>
-                    <p className="text-[11px] text-zinc-500 leading-tight">
+                    <p className="text-xs text-zinc-500 leading-tight">
                       Read-only laporan omzet, shift, keuangan arus kas, laba kotor, dan inventaris.
                     </p>
                   </button>
@@ -979,7 +965,7 @@ export const UsersPage: React.FC = () => {
                       setRole("ADMIN");
                       if (modalError) setModalError(null);
                     }}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                    className={`p-3 rounded-xl border text-left transition-colors cursor-pointer flex flex-col justify-between ${
                       role === "ADMIN"
                         ? "bg-teal-50/60 border-teal-500 ring-2 ring-teal-500/20"
                         : "bg-zinc-50 border-zinc-200 hover:bg-zinc-100/70"
@@ -1002,7 +988,7 @@ export const UsersPage: React.FC = () => {
                         )}
                       </span>
                     </div>
-                    <p className="text-[11px] text-zinc-500 leading-tight">
+                    <p className="text-xs text-zinc-500 leading-tight">
                       Akses penuh seluruh modul, otorisasi PIN untuk void &amp; persetujuan penyesuaian stok.
                     </p>
                   </button>
@@ -1011,7 +997,7 @@ export const UsersPage: React.FC = () => {
 
               {/* Password Input with Visibility Toggle */}
               <div>
-                <label className="block font-bold uppercase tracking-wider text-zinc-600 mb-1">
+                <label className="block font-bold text-zinc-600 mb-1">
                   {editingUser ? (
                     "Kata Sandi Baru (Kosongkan jika tidak diubah)"
                   ) : (
@@ -1030,13 +1016,13 @@ export const UsersPage: React.FC = () => {
                       if (modalError) setModalError(null);
                     }}
                     placeholder={editingUser ? "•••••••• (Tetap menggunakan sandi lama)" : "Minimal 6 karakter"}
-                    className="w-full pl-3.5 pr-10 py-2.5 text-xs border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 text-zinc-900 transition-all placeholder:text-zinc-400"
+                    className="w-full pl-3.5 pr-10 py-2.5 text-xs border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 text-zinc-900 transition-colors placeholder:text-ink-muted"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     tabIndex={-1}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 cursor-pointer p-1"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-zinc-600 cursor-pointer p-1"
                     aria-label={showPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
                   >
                     {showPassword ? (
@@ -1046,7 +1032,7 @@ export const UsersPage: React.FC = () => {
                     )}
                   </button>
                 </div>
-                <p className="text-[11px] text-zinc-400 mt-1">
+                <p className="text-xs text-ink-muted mt-1">
                   {editingUser
                     ? "Isi kolom ini hanya jika Anda ingin mengubah kata sandi akun pengguna."
                     : "Kata sandi dienkripsi menggunakan Argon2id demi keamanan database."}
@@ -1057,13 +1043,13 @@ export const UsersPage: React.FC = () => {
               {role === "ADMIN" && (
                 <div className="bg-amber-50/70 border border-amber-200/90 rounded-xl p-4 space-y-2.5 animate-in fade-in slide-in-from-top-1 duration-150">
                   <div className="flex items-center gap-2">
-                    <KeyRound className="w-4 h-4 text-amber-600" />
-                    <label className="font-bold uppercase tracking-wider text-amber-950 text-xs">
+                    <KeyRound className="w-4 h-4 text-ink-warning" />
+                    <label className="font-bold text-amber-950 text-xs">
                       {editingUser ? (
-                        "PIN Otorisasi Void Baru (4–6 Digit, Opsional)"
+                        "PIN pembatalan transaksi Baru (4–6 Digit, Opsional)"
                       ) : (
                         <span>
-                          PIN Otorisasi Void (4–6 Digit Angka) <span className="text-rose-500">*</span>
+                          PIN pembatalan transaksi (4–6 Digit Angka) <span className="text-rose-500">*</span>
                         </span>
                       )}
                     </label>
@@ -1080,13 +1066,13 @@ export const UsersPage: React.FC = () => {
                         if (modalError) setModalError(null);
                       }}
                       placeholder="123456"
-                      className="w-full pl-3.5 pr-10 py-2 font-mono tracking-widest text-center text-sm font-bold border border-amber-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 text-zinc-900 bg-white transition-all placeholder:text-zinc-300"
+                      className="w-full pl-3.5 pr-10 py-2 font-mono tracking-widest text-center text-sm font-bold border border-amber-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 text-zinc-900 bg-white transition-colors placeholder:text-zinc-300"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPin(!showPin)}
                       tabIndex={-1}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-amber-600 hover:text-amber-800 cursor-pointer p-1"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-warning hover:text-amber-800 cursor-pointer p-1"
                       aria-label={showPin ? "Sembunyikan PIN" : "Lihat PIN"}
                     >
                       {showPin ? (
@@ -1096,7 +1082,7 @@ export const UsersPage: React.FC = () => {
                       )}
                     </button>
                   </div>
-                  <p className="text-[11px] text-amber-800 leading-relaxed">
+                  <p className="text-xs text-amber-800 leading-relaxed">
                     <strong>Penting:</strong> PIN ini rahasia dan akan diminta di meja kasir ketika kasir ingin melakukan pembatalan transaksi (Void).
                   </p>
                 </div>
@@ -1120,7 +1106,7 @@ export const UsersPage: React.FC = () => {
                       <span className="font-bold text-zinc-900 text-xs block">
                         Status Akun Pengguna Aktif
                       </span>
-                      <span className="text-[11px] text-zinc-500 block mt-0.5">
+                      <span className="text-xs text-zinc-500 block mt-0.5">
                         {currentUser?.id === editingUser.id
                           ? "Anda tidak dapat menonaktifkan akun sendiri demi mencegah terputusnya akses."
                           : "Jika dinonaktifkan, akun ini tidak akan dapat login ke terminal kasir maupun web."}
@@ -1139,14 +1125,14 @@ export const UsersPage: React.FC = () => {
                     setModalError(null);
                   }}
                   disabled={saving}
-                  className="px-4 py-2.5 rounded-xl border border-zinc-300 font-bold text-zinc-700 hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] transition-all cursor-pointer text-xs shadow-2xs disabled:opacity-50"
+                  className="px-4 py-2.5 rounded-xl border border-zinc-300 font-bold text-zinc-700 hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] transition-colors cursor-pointer text-xs shadow-2xs disabled:opacity-50"
                 >
                   Batal (Esc)
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 active:bg-teal-700 active:scale-[0.98] text-white font-bold transition-all cursor-pointer shadow-xs disabled:bg-zinc-300 disabled:cursor-not-allowed text-xs"
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white font-bold transition-colors cursor-pointer shadow-xs disabled:bg-zinc-300 disabled:cursor-not-allowed text-xs"
                 >
                   {saving ? (
                     <>
@@ -1163,7 +1149,7 @@ export const UsersPage: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
+        </ModalDialog>
       )}
     </div>
   );
