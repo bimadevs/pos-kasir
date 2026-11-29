@@ -4,10 +4,15 @@ import {
   ADJUSTMENT_META,
   DEFAULT_STOCK_APPROVAL_THRESHOLDS,
   computeAdjustmentPreview,
+  extractProductCategories,
+  filterAndSortStockCatalog,
   filterProductsForStockSearch,
   filterStockAdjustments,
   findExactProductByCode,
+  isNoteRequiredForType,
   isValidAdminPin,
+  paginateItems,
+  resolveSubmissionNote,
   willRequireAdminApproval,
 } from "./stockAdjustment";
 
@@ -184,5 +189,77 @@ describe("stockAdjustment — pencarian produk, filter riwayat, dan validasi PIN
     expect(ADJUSTMENT_META.CORRECTION.label).toBe("Set Stok Fisik");
     expect(ADJUSTMENT_META.DAMAGE.quickReasons.length).toBeGreaterThanOrEqual(2);
     expect(ADJUSTMENT_META.LOSS.quickReasons.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("stockAdjustment — katalog tabel stok, pagination, dan aturan catatan", () => {
+  it("menyaring berdasarkan status stok, kategori, kata kunci, serta mengurutkan", () => {
+    const items = [
+      makeProduct({ id: "a", name: "Beras 5kg", category_name: "Sembako", stock: 0 }),
+      makeProduct({ id: "b", name: "Aqua 600ml", category_name: "Minuman", stock: 3 }),
+      makeProduct({ id: "c", name: "Teh Botol", category_name: "Minuman", stock: 25 }),
+      makeProduct({ id: "d", name: "Gula 1kg", category_name: "Sembako", stock: 5 }),
+    ];
+
+    expect(extractProductCategories(items)).toEqual(["Minuman", "Sembako"]);
+
+    expect(
+      filterAndSortStockCatalog(items, {
+        query: "",
+        status: "OUT",
+        category: "ALL",
+        sort: "NAME_ASC",
+      }).map((p) => p.id),
+    ).toEqual(["a"]);
+
+    expect(
+      filterAndSortStockCatalog(items, {
+        query: "",
+        status: "LOW",
+        category: "ALL",
+        sort: "STOCK_ASC",
+      }).map((p) => p.id),
+    ).toEqual(["b", "d"]);
+
+    expect(
+      filterAndSortStockCatalog(items, {
+        query: "",
+        status: "ALL",
+        category: "Minuman",
+        sort: "STOCK_DESC",
+      }).map((p) => p.id),
+    ).toEqual(["c", "b"]);
+  });
+
+  it("melakukan pagination dengan clamping aman saat jumlah halaman menyusut", () => {
+    const list = Array.from({ length: 60 }, (_, i) => i + 1);
+    const p1 = paginateItems(list, 1, 25);
+    expect(p1.pageItems).toHaveLength(25);
+    expect(p1.totalPages).toBe(3);
+    expect(p1.startIndex).toBe(1);
+    expect(p1.endIndex).toBe(25);
+
+    const overflowPage = paginateItems(list, 9, 25);
+    expect(overflowPage.safePage).toBe(3);
+    expect(overflowPage.pageItems).toHaveLength(10);
+    expect(overflowPage.startIndex).toBe(51);
+    expect(overflowPage.endIndex).toBe(60);
+
+    const empty = paginateItems([], 1, 25);
+    expect(empty.safePage).toBe(1);
+    expect(empty.totalPages).toBe(1);
+    expect(empty.startIndex).toBe(0);
+    expect(empty.endIndex).toBe(0);
+  });
+
+  it("menjadikan catatan opsional untuk RESTOCK dan wajib untuk jenis lainnya", () => {
+    expect(isNoteRequiredForType("RESTOCK")).toBe(false);
+    expect(isNoteRequiredForType("DAMAGE")).toBe(true);
+    expect(isNoteRequiredForType("LOSS")).toBe(true);
+    expect(isNoteRequiredForType("CORRECTION")).toBe(true);
+
+    expect(resolveSubmissionNote("RESTOCK", "   ")).toBe("Barang masuk");
+    expect(resolveSubmissionNote("RESTOCK", "Nota #123")).toBe("Nota #123");
+    expect(resolveSubmissionNote("DAMAGE", "Kemasan bocor")).toBe("Kemasan bocor");
   });
 });

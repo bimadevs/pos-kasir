@@ -309,3 +309,114 @@ export function filterStockAdjustments(
 export function isValidAdminPin(pin: string): boolean {
   return /^\d{4,6}$/.test(pin.trim());
 }
+
+export type StockStatusFilter = "ALL" | "OUT" | "LOW";
+export type StockSortOption = "NAME_ASC" | "STOCK_ASC" | "STOCK_DESC";
+
+export function extractProductCategories(
+  products: readonly Product[],
+): string[] {
+  const set = new Set<string>();
+  for (const product of products) {
+    const trimmed = product.category_name.trim();
+    if (trimmed) {
+      set.add(trimmed);
+    }
+  }
+  return Array.from(set).sort((a, b) => a.localeCompare(b, "id-ID"));
+}
+
+export function filterAndSortStockCatalog(
+  products: readonly Product[],
+  options: {
+    query: string;
+    status: StockStatusFilter;
+    category: string;
+    sort: StockSortOption;
+  },
+): Product[] {
+  const q = options.query.trim().toLowerCase();
+
+  const filtered = products.filter((p) => {
+    if (options.status === "OUT" && p.stock > 0) return false;
+    if (options.status === "LOW" && (p.stock <= 0 || p.stock > 5)) return false;
+    if (options.category !== "ALL" && p.category_name !== options.category) {
+      return false;
+    }
+    if (!q) return true;
+    return (
+      p.name.toLowerCase().includes(q) ||
+      p.sku.toLowerCase().includes(q) ||
+      (p.barcode && p.barcode.toLowerCase().includes(q)) ||
+      p.category_name.toLowerCase().includes(q)
+    );
+  });
+
+  const sorted = [...filtered];
+  sorted.sort((a, b) => {
+    if (options.sort === "STOCK_ASC") {
+      if (a.stock !== b.stock) return a.stock - b.stock;
+      return a.name.localeCompare(b.name, "id-ID");
+    }
+    if (options.sort === "STOCK_DESC") {
+      if (a.stock !== b.stock) return b.stock - a.stock;
+      return a.name.localeCompare(b.name, "id-ID");
+    }
+    return a.name.localeCompare(b.name, "id-ID");
+  });
+
+  return sorted;
+}
+
+export interface PaginationResult<T> {
+  pageItems: T[];
+  safePage: number;
+  totalPages: number;
+  startIndex: number;
+  endIndex: number;
+}
+
+export function paginateItems<T>(
+  items: readonly T[],
+  page: number,
+  pageSize: number,
+): PaginationResult<T> {
+  const total = items.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(Math.max(1, Math.floor(page)), totalPages);
+
+  if (total === 0) {
+    return {
+      pageItems: [],
+      safePage: 1,
+      totalPages: 1,
+      startIndex: 0,
+      endIndex: 0,
+    };
+  }
+
+  const startOffset = (safePage - 1) * pageSize;
+  const pageItems = items.slice(startOffset, startOffset + pageSize);
+  return {
+    pageItems,
+    safePage,
+    totalPages,
+    startIndex: startOffset + 1,
+    endIndex: startOffset + pageItems.length,
+  };
+}
+
+export function isNoteRequiredForType(type: AdjustmentType): boolean {
+  return type !== "RESTOCK";
+}
+
+export function resolveSubmissionNote(
+  type: AdjustmentType,
+  rawNote: string,
+): string {
+  const trimmed = rawNote.trim();
+  if (trimmed.length > 0) {
+    return trimmed;
+  }
+  return type === "RESTOCK" ? "Barang masuk" : ADJUSTMENT_META[type].label;
+}

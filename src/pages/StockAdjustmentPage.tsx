@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
   ClipboardCheck,
+  History,
   PackageCheck,
   RefreshCw,
   ShieldCheck,
@@ -12,7 +13,8 @@ import {
 import { AdjustmentHistoryPanel } from "../components/stock/AdjustmentHistoryPanel";
 import { ApprovalQueueView } from "../components/stock/ApprovalQueueView";
 import { MassOpnameView } from "../components/stock/MassOpnameView";
-import { QuickAdjustmentForm } from "../components/stock/QuickAdjustmentForm";
+import { StockAdjustDrawer } from "../components/stock/StockAdjustDrawer";
+import { StockCatalogTable } from "../components/stock/StockCatalogTable";
 import { useAuth } from "../context/AuthContext";
 import { useBarcodeScanner } from "../hooks/useBarcodeScanner";
 import { ipc } from "../services/ipc";
@@ -21,23 +23,24 @@ import type {
   Product,
   StockAdjustment,
   StockAdjustmentRequest,
-  StockAdjustmentResult,
 } from "../types/domain";
-import { formatRupiah } from "../utils/posCalculator";
 import { playErrorBeep, playScanSuccessBeep } from "../utils/sound";
 import {
-  ADJUSTMENT_META,
   DEFAULT_STOCK_APPROVAL_THRESHOLDS,
-  computeAdjustmentPreview,
   findExactProductByCode,
   type StockApprovalThresholds,
 } from "../utils/stockAdjustment";
 
-type StockTab = "AD_HOC" | "MASS_OPNAME" | "APPROVALS";
+type StockTab = "STOCK_LIST" | "HISTORY" | "MASS_OPNAME" | "APPROVALS";
+
+interface DrawerState {
+  product: Product;
+  initialType: AdjustmentType;
+}
 
 export const StockAdjustmentPage: React.FC = () => {
   const { user, isAdmin, canViewCostPrice } = useAuth();
-  const [activeTab, setActiveTab] = useState<StockTab>("AD_HOC");
+  const [activeTab, setActiveTab] = useState<StockTab>("STOCK_LIST");
 
   const [products, setProducts] = useState<Product[]>([]);
   const [adjustments, setAdjustments] = useState<StockAdjustment[]>([]);
@@ -50,20 +53,16 @@ export const StockAdjustmentPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [approvalModalOpen, setApprovalModalOpen] = useState<boolean>(false);
 
-  // Quick Adjustment Form State
-  const [selectedProductId, setSelectedProductId] = useState<string>("");
-  const [adjustmentType, setAdjustmentType] =
-    useState<AdjustmentType>("RESTOCK");
-  const [quantityInput, setQuantityInput] = useState<string>("1");
-  const [note, setNote] = useState<string>("");
-  const [submitting, setSubmitting] = useState<boolean>(false);
+  const [drawerState, setDrawerState] = useState<DrawerState | null>(null);
+  const [recentlyUpdatedProductId, setRecentlyUpdatedProductId] = useState<
+    string | null
+  >(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
   const [feedback, setFeedback] = useState<{
     type: "success" | "error" | "warning";
     message: string;
   } | null>(null);
-
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const qtyInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -95,64 +94,67 @@ export const StockAdjustmentPage: React.FC = () => {
 
   useEffect(() => {
     void loadData();
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
   }, [loadData]);
 
-  const selectedProduct = useMemo(
-    () => products.find((p) => p.id === selectedProductId) ?? null,
-    [products, selectedProductId],
-  );
-
-  const handleSelectProduct = useCallback(
-    (product: Product | null, focusQty = true) => {
-      setSelectedProductId(product ? product.id : "");
-      if (product) {
-        setQuantityInput(
-          adjustmentType === "CORRECTION" ? String(product.stock) : "1",
-        );
-        if (focusQty) {
-          requestAnimationFrame(() => {
-            qtyInputRef.current?.focus();
-            qtyInputRef.current?.select();
-          });
-        }
-      } else {
-        setQuantityInput("1");
-      }
+  const openAdjustDrawer = useCallback(
+    (product: Product, initialType: AdjustmentType) => {
+      setFeedback(null);
+      setDrawerState({ product, initialType });
     },
-    [adjustmentType],
+    [],
   );
 
-  const handleSelectProductById = useCallback(
+  const handleAdjustProductById = useCallback(
     (productId: string) => {
       const found = products.find((p) => p.id === productId);
       if (found) {
-        handleSelectProduct(found, true);
-      }
-    },
-    [products, handleSelectProduct],
-  );
-
-  const handleChangeAdjustmentType = useCallback(
-    (nextType: AdjustmentType) => {
-      setAdjustmentType(nextType);
-      if (nextType === "CORRECTION") {
-        setQuantityInput(selectedProduct ? String(selectedProduct.stock) : "");
+        openAdjustDrawer(found, "CORRECTION");
       } else {
-        setQuantityInput("1");
+        setFeedback({
+          type: "warning",
+          message: "Produk tersebut sudah nonaktif atau tidak ditemukan di katalog aktif.",
+        });
       }
     },
-    [selectedProduct],
+    [products, openAdjustDrawer],
   );
 
-  // Global USB Barcode Scanner pada Tab Ubah Stok Cepat
+  const handleDrawerSaved = useCallback(
+    (outcome: {
+      type: "success" | "warning";
+      message: string;
+      productId: string;
+    }) => {
+      setDrawerState(null);
+      setFeedback({ type: outcome.type, message: outcome.message });
+      setRecentlyUpdatedProductId(outcome.productId);
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+      highlightTimerRef.current = window.setTimeout(() => {
+        setRecentlyUpdatedProductId(null);
+      }, 4500);
+      void loadData();
+    },
+    [loadData],
+  );
+
+  // Global USB Barcode Scanner pada tab Penyesuaian Stok (saat laci & modal tertutup)
   useBarcodeScanner({
-    enabled: activeTab === "AD_HOC" && !approvalModalOpen,
+    enabled:
+      activeTab === "STOCK_LIST" &&
+      drawerState === null &&
+      !approvalModalOpen,
     onScan: (barcode) => {
       const localMatch = findExactProductByCode(products, barcode);
       if (localMatch) {
         playScanSuccessBeep();
-        setFeedback(null);
-        handleSelectProduct(localMatch, true);
+        openAdjustDrawer(localMatch, "RESTOCK");
         return;
       }
 
@@ -160,13 +162,12 @@ export const StockAdjustmentPage: React.FC = () => {
         .findProductByCode(barcode)
         .then((remoteMatch) => {
           playScanSuccessBeep();
-          setFeedback(null);
           setProducts((prev) =>
             prev.some((p) => p.id === remoteMatch.id)
               ? prev
               : [remoteMatch, ...prev],
           );
-          handleSelectProduct(remoteMatch, true);
+          openAdjustDrawer(remoteMatch, "RESTOCK");
         })
         .catch(() => {
           playErrorBeep();
@@ -178,66 +179,6 @@ export const StockAdjustmentPage: React.FC = () => {
     },
   });
 
-  const handleQuickSubmit = async () => {
-    if (!selectedProduct) return;
-    const preview = computeAdjustmentPreview(
-      selectedProduct,
-      adjustmentType,
-      quantityInput,
-    );
-    if (!preview.isValid) {
-      setFeedback({
-        type: "error",
-        message: preview.errorMessage ?? "Periksa kembali jumlah perubahan stok.",
-      });
-      return;
-    }
-
-    setSubmitting(true);
-    setFeedback(null);
-    try {
-      const res: StockAdjustmentResult = await ipc.createStockAdjustment({
-        product_id: selectedProduct.id,
-        adjustment_type: adjustmentType,
-        quantity: preview.requestQuantity,
-        note: note.trim() || ADJUSTMENT_META[adjustmentType].label,
-      });
-
-      setNote("");
-      await loadData();
-
-      if (res.outcome_type === "PendingApproval") {
-        const deltaLabel =
-          preview.signedDelta > 0
-            ? `+${preview.signedDelta}`
-            : String(preview.signedDelta);
-        setFeedback({
-          type: "warning",
-          message: `Pengajuan ${ADJUSTMENT_META[adjustmentType].label.toLowerCase()} "${selectedProduct.name}" (${deltaLabel} ${selectedProduct.unit}) mencapai batas persetujuan toko (${formatRupiah(thresholds.amountThreshold)} / ${thresholds.percentThreshold}%) dan masuk ke tab Menunggu Persetujuan.`,
-        });
-      } else {
-        playScanSuccessBeep();
-        setFeedback({
-          type: "success",
-          message: `Stok "${selectedProduct.name}" diperbarui: ${res.adjustment.stock_before} → ${res.adjustment.stock_after} ${selectedProduct.unit}.`,
-        });
-        setQuantityInput(
-          adjustmentType === "CORRECTION"
-            ? String(res.adjustment.stock_after)
-            : "1",
-        );
-      }
-    } catch (err) {
-      playErrorBeep();
-      setFeedback({
-        type: "error",
-        message: err instanceof Error ? err.message : String(err),
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   return (
     <div className="flex-1 overflow-y-auto p-6 bg-zinc-100/70 space-y-5">
       {/* Header Halaman */}
@@ -247,7 +188,7 @@ export const StockAdjustmentPage: React.FC = () => {
             Penyesuaian Stok
           </h1>
           <p className="text-xs text-zinc-600 mt-0.5">
-            Catat barang masuk, barang rusak atau hilang, samakan stok fisik rak, dan kelola stok opname.
+            Kelola barang masuk, catat barang rusak atau hilang, samakan stok rak, dan pantau riwayat perubahan.
           </p>
         </div>
 
@@ -294,25 +235,51 @@ export const StockAdjustmentPage: React.FC = () => {
         </div>
       )}
 
-      {/* Segmented Tab Navigation */}
+      {/* 4-Tab Navigation */}
       <div
         role="tablist"
-        aria-label="Mode penyesuaian stok"
+        aria-label="Menu penyesuaian stok"
         className="inline-flex flex-wrap items-center gap-1 bg-white p-1.5 rounded-xl border border-zinc-200 shadow-2xs"
       >
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === "AD_HOC"}
-          onClick={() => setActiveTab("AD_HOC")}
+          aria-selected={activeTab === "STOCK_LIST"}
+          onClick={() => setActiveTab("STOCK_LIST")}
           className={`inline-flex items-center gap-2 h-9 px-4 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-            activeTab === "AD_HOC"
+            activeTab === "STOCK_LIST"
               ? "bg-action text-white shadow-xs"
               : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100"
           }`}
         >
           <PackageCheck className="w-4 h-4" />
-          Ubah Stok Cepat
+          Penyesuaian Stok
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "HISTORY"}
+          onClick={() => setActiveTab("HISTORY")}
+          className={`inline-flex items-center gap-2 h-9 px-4 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+            activeTab === "HISTORY"
+              ? "bg-action text-white shadow-xs"
+              : "text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100"
+          }`}
+        >
+          <History className="w-4 h-4" />
+          Riwayat Perubahan
+          {adjustments.length > 0 && (
+            <span
+              className={`px-2 py-0.5 rounded-full text-xs font-mono font-bold tabular-nums ${
+                activeTab === "HISTORY"
+                  ? "bg-white/20 text-white"
+                  : "bg-zinc-100 text-zinc-700"
+              }`}
+            >
+              {adjustments.length}
+            </span>
+          )}
         </button>
 
         <button
@@ -357,13 +324,32 @@ export const StockAdjustmentPage: React.FC = () => {
         </button>
       </div>
 
-      {/* Konten Tab Aktif */}
-      {activeTab === "MASS_OPNAME" ? (
+      {/* Konten Tab Aktif (Seluruhnya Penuh Lebar) */}
+      {activeTab === "STOCK_LIST" && (
+        <StockCatalogTable
+          products={products}
+          loading={loading}
+          recentlyUpdatedProductId={recentlyUpdatedProductId}
+          onOpenAdjust={openAdjustDrawer}
+        />
+      )}
+
+      {activeTab === "HISTORY" && (
+        <AdjustmentHistoryPanel
+          adjustments={adjustments}
+          loading={loading}
+          onAdjustProductById={handleAdjustProductById}
+        />
+      )}
+
+      {activeTab === "MASS_OPNAME" && (
         <MassOpnameView
           products={products}
           onSessionCommitted={() => void loadData()}
         />
-      ) : activeTab === "APPROVALS" ? (
+      )}
+
+      {activeTab === "APPROVALS" && (
         <ApprovalQueueView
           requests={pendingRequests}
           isAdmin={isAdmin}
@@ -374,39 +360,18 @@ export const StockAdjustmentPage: React.FC = () => {
             void loadData();
           }}
         />
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-5">
-            <QuickAdjustmentForm
-              products={products}
-              selectedProduct={selectedProduct}
-              onSelectProduct={(prod) => handleSelectProduct(prod, true)}
-              adjustmentType={adjustmentType}
-              onChangeAdjustmentType={handleChangeAdjustmentType}
-              quantityInput={quantityInput}
-              onChangeQuantityInput={setQuantityInput}
-              note={note}
-              onChangeNote={setNote}
-              submitting={submitting}
-              onSubmit={() => void handleQuickSubmit()}
-              userRole={user?.role}
-              canViewCostPrice={canViewCostPrice}
-              thresholds={thresholds}
-              searchInputRef={searchInputRef}
-              qtyInputRef={qtyInputRef}
-            />
-          </div>
-
-          <div className="lg:col-span-7">
-            <AdjustmentHistoryPanel
-              adjustments={adjustments}
-              loading={loading}
-              selectedProduct={selectedProduct}
-              onSelectProductById={handleSelectProductById}
-            />
-          </div>
-        </div>
       )}
+
+      {/* Laci Samping Ubah Stok */}
+      <StockAdjustDrawer
+        product={drawerState?.product ?? null}
+        initialType={drawerState?.initialType ?? "RESTOCK"}
+        userRole={user?.role}
+        canViewCostPrice={canViewCostPrice}
+        thresholds={thresholds}
+        onClose={() => setDrawerState(null)}
+        onSaved={handleDrawerSaved}
+      />
     </div>
   );
 };

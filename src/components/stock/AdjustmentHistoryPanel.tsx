@@ -1,23 +1,28 @@
 import React, { useMemo, useState } from "react";
-import { ClipboardList, Filter, Search, X } from "lucide-react";
-import type {
-  AdjustmentType,
-  Product,
-  StockAdjustment,
-} from "../../types/domain";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
+import type { AdjustmentType, StockAdjustment } from "../../types/domain";
 import { formatDateTimeId } from "../../utils/posCalculator";
 import {
   ADJUSTMENT_META,
   ADJUSTMENT_TYPES,
   filterStockAdjustments,
+  paginateItems,
 } from "../../utils/stockAdjustment";
 
 interface AdjustmentHistoryPanelProps {
   adjustments: readonly StockAdjustment[];
   loading: boolean;
-  selectedProduct: Product | null;
-  onSelectProductById: (productId: string) => void;
+  onAdjustProductById: (productId: string) => void;
 }
+
+const PAGE_SIZE = 25;
 
 const BADGE_TONES: Record<AdjustmentType, string> = {
   RESTOCK: "bg-emerald-50 text-emerald-800 border-emerald-200/80",
@@ -29,153 +34,136 @@ const BADGE_TONES: Record<AdjustmentType, string> = {
 export const AdjustmentHistoryPanel: React.FC<AdjustmentHistoryPanelProps> = ({
   adjustments,
   loading,
-  selectedProduct,
-  onSelectProductById,
+  onAdjustProductById,
 }) => {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [typeFilter, setTypeFilter] = useState<AdjustmentType | "ALL">("ALL");
-  const [onlySelectedProduct, setOnlySelectedProduct] = useState<boolean>(false);
-
-  const effectiveProductFilter =
-    onlySelectedProduct && selectedProduct ? selectedProduct.id : null;
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   const filteredAdjustments = useMemo(
     () =>
       filterStockAdjustments(adjustments, {
         query: searchQuery,
         type: typeFilter,
-        productId: effectiveProductFilter,
+        productId: null,
       }),
-    [adjustments, searchQuery, typeFilter, effectiveProductFilter],
+    [adjustments, searchQuery, typeFilter],
+  );
+
+  const pagination = useMemo(
+    () => paginateItems(filteredAdjustments, currentPage, PAGE_SIZE),
+    [filteredAdjustments, currentPage],
   );
 
   const hasActiveFilter =
-    searchQuery.trim().length > 0 ||
-    typeFilter !== "ALL" ||
-    effectiveProductFilter !== null;
+    searchQuery.trim().length > 0 || typeFilter !== "ALL";
 
   return (
     <div className="bg-white rounded-2xl border border-zinc-200 shadow-2xs overflow-hidden flex flex-col">
       {/* Header & Filter Toolbar */}
-      <div className="px-5 py-4 border-b border-zinc-200 space-y-3">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2">
-            <ClipboardList className="w-5 h-5 text-zinc-700 shrink-0" />
-            <h2 className="text-sm font-bold text-zinc-900">
-              Riwayat Perubahan Stok
-            </h2>
-            <span className="px-2 py-0.5 rounded-full bg-zinc-100 border border-zinc-200 text-xs font-mono font-bold text-zinc-700 tabular-nums">
-              {filteredAdjustments.length}
-            </span>
-          </div>
-
-          {selectedProduct && (
+      <div className="px-5 py-4 border-b border-zinc-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="relative flex-1 min-w-0 max-w-xl">
+          <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
+            placeholder="Cari nama produk, SKU, catatan, atau nama petugas..."
+            aria-label="Cari riwayat perubahan stok"
+            className="w-full h-10 pl-10 pr-9 text-sm text-zinc-900 bg-white border border-zinc-300 rounded-xl shadow-2xs placeholder:text-ink-muted focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 transition-colors"
+          />
+          {searchQuery && (
             <button
               type="button"
-              aria-pressed={onlySelectedProduct}
-              onClick={() => setOnlySelectedProduct((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
-                onlySelectedProduct
-                  ? "bg-teal-50 border-teal-600 text-teal-900"
-                  : "bg-white border-zinc-300 text-zinc-700 hover:bg-zinc-50"
-              }`}
+              onClick={() => {
+                setSearchQuery("");
+                setCurrentPage(1);
+              }}
+              aria-label="Hapus pencarian riwayat"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer"
             >
-              <Filter className="w-3.5 h-3.5" />
-              Khusus barang terpilih
+              <X className="w-4 h-4" />
             </button>
           )}
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-          <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari produk, SKU, catatan, atau petugas..."
-              aria-label="Cari riwayat perubahan stok"
-              className="w-full h-9 pl-9 pr-8 text-xs text-zinc-900 bg-zinc-50/70 border border-zinc-300 rounded-lg placeholder:text-ink-muted focus:bg-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 transition-colors"
-            />
-            {searchQuery && (
+        <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setTypeFilter("ALL");
+              setCurrentPage(1);
+            }}
+            className={`h-9 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+              typeFilter === "ALL"
+                ? "bg-slate-900 text-white shadow-xs"
+                : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
+            }`}
+          >
+            Semua
+          </button>
+          {ADJUSTMENT_TYPES.map((typeKey) => {
+            const meta = ADJUSTMENT_META[typeKey];
+            const isActive = typeFilter === typeKey;
+            return (
               <button
+                key={typeKey}
                 type="button"
-                onClick={() => setSearchQuery("")}
-                aria-label="Hapus kata kunci riwayat"
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-zinc-400 hover:text-zinc-700 cursor-pointer"
+                onClick={() => {
+                  setTypeFilter(typeKey);
+                  setCurrentPage(1);
+                }}
+                className={`h-9 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                  isActive
+                    ? "bg-slate-900 text-white shadow-xs"
+                    : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
+                }`}
               >
-                <X className="w-3.5 h-3.5" />
+                {meta.shortLabel}
               </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setTypeFilter("ALL")}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                typeFilter === "ALL"
-                  ? "bg-slate-900 text-white"
-                  : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-              }`}
-            >
-              Semua
-            </button>
-            {ADJUSTMENT_TYPES.map((typeKey) => {
-              const meta = ADJUSTMENT_META[typeKey];
-              const isActive = typeFilter === typeKey;
-              return (
-                <button
-                  key={typeKey}
-                  type="button"
-                  onClick={() => setTypeFilter(typeKey)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    isActive
-                      ? "bg-slate-900 text-white"
-                      : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-                  }`}
-                >
-                  {meta.shortLabel}
-                </button>
-              );
-            })}
-          </div>
+            );
+          })}
         </div>
       </div>
 
-      {/* Tabel Riwayat */}
-      <div className="overflow-x-auto max-h-[640px] overflow-y-auto">
+      {/* Tabel Riwayat Penuh Lebar */}
+      <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
-          <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-semibold text-zinc-600 sticky top-0 z-10">
+          <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-semibold text-zinc-600">
             <tr>
-              <th className="py-3 px-4">Waktu</th>
+              <th className="py-3 px-5">Waktu</th>
               <th className="py-3 px-4">Produk</th>
               <th className="py-3 px-4">Jenis</th>
               <th className="py-3 px-4 text-right">Perubahan</th>
               <th className="py-3 px-4 text-right">Stok</th>
               <th className="py-3 px-4">Catatan &amp; Petugas</th>
+              <th className="py-3 px-5 text-right">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100 text-xs">
             {loading ? (
-              Array.from({ length: 5 }).map((_, i) => (
+              Array.from({ length: 6 }).map((_, i) => (
                 <tr key={i}>
-                  <td colSpan={6} className="py-3.5 px-4">
+                  <td colSpan={7} className="py-4 px-5">
                     <div className="h-4 bg-zinc-100 rounded-md w-full animate-pulse" />
                   </td>
                 </tr>
               ))
-            ) : filteredAdjustments.length === 0 ? (
+            ) : pagination.pageItems.length === 0 ? (
               <tr>
-                <td colSpan={6} className="py-14 px-6 text-center">
-                  <p className="text-sm font-semibold text-zinc-700">
+                <td colSpan={7} className="py-16 px-6 text-center">
+                  <ClipboardList className="w-9 h-9 text-zinc-300 mx-auto mb-2.5" />
+                  <p className="text-sm font-bold text-zinc-800">
                     {hasActiveFilter
-                      ? "Tidak ada riwayat yang cocok dengan filter."
-                      : "Belum ada riwayat perubahan stok."}
+                      ? "Tidak ada riwayat yang cocok"
+                      : "Belum ada riwayat perubahan stok"}
                   </p>
                   <p className="text-xs text-zinc-500 mt-1">
                     {hasActiveFilter
-                      ? "Coba ubah kata kunci pencarian atau pilih filter Semua."
+                      ? "Coba ubah kata kunci atau pilih filter Semua."
                       : "Setiap barang masuk, rusak, hilang, atau koreksi stok akan tercatat otomatis di sini."}
                   </p>
                   {hasActiveFilter && (
@@ -184,9 +172,9 @@ export const AdjustmentHistoryPanel: React.FC<AdjustmentHistoryPanelProps> = ({
                       onClick={() => {
                         setSearchQuery("");
                         setTypeFilter("ALL");
-                        setOnlySelectedProduct(false);
+                        setCurrentPage(1);
                       }}
-                      className="mt-3 px-3.5 py-1.5 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 cursor-pointer"
+                      className="mt-3.5 h-9 px-4 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-xs font-bold text-zinc-700 cursor-pointer"
                     >
                       Reset filter
                     </button>
@@ -194,32 +182,25 @@ export const AdjustmentHistoryPanel: React.FC<AdjustmentHistoryPanelProps> = ({
                 </td>
               </tr>
             ) : (
-              filteredAdjustments.map((adj) => {
-                const isSelectedRow = selectedProduct?.id === adj.product_id;
+              pagination.pageItems.map((adj) => {
                 const meta = ADJUSTMENT_META[adj.adjustment_type];
                 return (
                   <tr
                     key={adj.id}
-                    onClick={() => onSelectProductById(adj.product_id)}
-                    title="Klik untuk memilih produk ini di formulir"
-                    className={`transition-colors cursor-pointer ${
-                      isSelectedRow
-                        ? "bg-teal-50/70 hover:bg-teal-50"
-                        : "hover:bg-zinc-50"
-                    }`}
+                    className="hover:bg-zinc-50/80 transition-colors"
                   >
-                    <td className="py-3 px-4 font-mono text-zinc-600 whitespace-nowrap tabular-nums">
+                    <td className="py-3.5 px-5 font-mono text-zinc-600 whitespace-nowrap tabular-nums">
                       {formatDateTimeId(adj.created_at)}
                     </td>
-                    <td className="py-3 px-4">
-                      <div className="font-semibold text-zinc-900">
+                    <td className="py-3.5 px-4">
+                      <div className="text-sm font-semibold text-zinc-900">
                         {adj.product_name}
                       </div>
                       <div className="font-mono text-xs text-ink-muted">
                         {adj.product_sku}
                       </div>
                     </td>
-                    <td className="py-3 px-4 whitespace-nowrap">
+                    <td className="py-3.5 px-4 whitespace-nowrap">
                       <span
                         className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${BADGE_TONES[adj.adjustment_type]}`}
                       >
@@ -227,7 +208,7 @@ export const AdjustmentHistoryPanel: React.FC<AdjustmentHistoryPanelProps> = ({
                       </span>
                     </td>
                     <td
-                      className={`py-3 px-4 text-right font-mono font-bold tabular-nums whitespace-nowrap ${
+                      className={`py-3.5 px-4 text-right font-mono text-sm font-bold tabular-nums whitespace-nowrap ${
                         adj.quantity_delta >= 0
                           ? "text-emerald-700"
                           : "text-rose-700"
@@ -237,19 +218,31 @@ export const AdjustmentHistoryPanel: React.FC<AdjustmentHistoryPanelProps> = ({
                         ? `+${adj.quantity_delta}`
                         : adj.quantity_delta}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums whitespace-nowrap text-zinc-800">
-                      <span className="text-ink-muted">{adj.stock_before} → </span>
+                    <td className="py-3.5 px-4 text-right font-mono tabular-nums whitespace-nowrap text-zinc-800">
+                      <span className="text-ink-muted">
+                        {adj.stock_before} →{" "}
+                      </span>
                       <strong className="font-bold text-zinc-900">
                         {adj.stock_after}
                       </strong>
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-3.5 px-4">
                       <div className="text-zinc-800 font-medium">
                         {adj.note || "-"}
                       </div>
                       <div className="text-xs text-zinc-500">
                         {adj.user_name} • {adj.terminal_name}
                       </div>
+                    </td>
+                    <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => onAdjustProductById(adj.product_id)}
+                        className="h-8 px-3 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-zinc-500" />
+                        Ubah lagi
+                      </button>
                     </td>
                   </tr>
                 );
@@ -259,9 +252,50 @@ export const AdjustmentHistoryPanel: React.FC<AdjustmentHistoryPanelProps> = ({
         </table>
       </div>
 
+      {/* Pagination Footer */}
       {filteredAdjustments.length > 0 && (
-        <div className="px-5 py-2.5 border-t border-zinc-100 bg-zinc-50/60 text-xs text-zinc-500">
-          Klik baris mana saja untuk langsung memilih barang tersebut di formulir sebelah kiri.
+        <div className="px-5 py-3 border-t border-zinc-200 bg-zinc-50/70 flex items-center justify-between gap-3 flex-wrap text-xs">
+          <div className="text-zinc-600">
+            Menampilkan{" "}
+            <strong className="font-mono text-zinc-900 tabular-nums">
+              {pagination.startIndex}–{pagination.endIndex}
+            </strong>{" "}
+            dari{" "}
+            <strong className="font-mono text-zinc-900 tabular-nums">
+              {filteredAdjustments.length}
+            </strong>{" "}
+            riwayat
+          </div>
+
+          {pagination.totalPages > 1 && (
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={pagination.safePage <= 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="h-8 px-2.5 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-700 font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                Sebelumnya
+              </button>
+              <span className="px-2.5 font-mono font-bold text-zinc-800 tabular-nums">
+                {pagination.safePage} / {pagination.totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={pagination.safePage >= pagination.totalPages}
+                onClick={() =>
+                  setCurrentPage((p) =>
+                    Math.min(pagination.totalPages, p + 1),
+                  )
+                }
+                className="h-8 px-2.5 rounded-lg border border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-700 font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Berikutnya
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

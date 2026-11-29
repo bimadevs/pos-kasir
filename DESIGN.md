@@ -473,9 +473,9 @@ Seluruh tabel (Keranjang POS, Produk, Pengguna, Laporan, Opname Stok) wajib sera
 - **Tombol Tambah Pengguna**: `btnPrimary`.
 
 ### 7.6. Halaman Penyesuaian Stok (`StockAdjustmentPage.tsx`)
-- **Navigasi 3 Tab Segmented**: **Ubah Stok Cepat** (default), **Stok Opname Massal**, dan **Menunggu Persetujuan** (dengan badge angka tenang tanpa kedip).
-- **Ruang Kerja 2-Kolom (Ubah Stok Cepat)**: Kolom kiri (`lg:col-span-5`) memuat pemilih barang berfitur pencarian instan & USB Barcode Scanner, 4 kartu aksi visual 1-klik (*Barang Masuk*, *Barang Rusak*, *Barang Hilang*, *Set Stok Fisik*), input jumlah dengan tombol `−/+` dan pintasan cepat, chip alasan 1-klik, serta pratinjau dampak stok dengan warna semantik jujur (Emerald untuk penambahan, Rose untuk pengurangan/error, Amber untuk info persetujuan Admin). Kolom kanan (`lg:col-span-7`) memuat riwayat perubahan stok dengan pencarian, filter jenis, dan filter khusus barang terpilih.
-- **Stok Opname Massal & Persetujuan**: Menggunakan bahasa operasional Indonesia alami, dialog `ModalDialog` untuk seluruh konfirmasi & otorisasi PIN Admin (4–6 digit), tanpa warna ad-hoc di luar palet Mudita Mart.
+- **Navigasi 4 Tab Segmented Penuh Lebar**: **Penyesuaian Stok** (default), **Riwayat Perubahan**, **Stok Opname Massal**, dan **Menunggu Persetujuan** (dengan badge angka tenang tanpa kedip).
+- **Tab Penyesuaian Stok (`StockCatalogTable` + `StockAdjustDrawer`)**: Menampilkan tabel katalog barang & stok penuh lebar (toolbar pencarian/scan barcode, chip filter *Semua / Stok Habis / Menipis*, filter kategori, urutan *Nama A–Z / Stok tersedikit / Stok terbanyak*, serta pagination 25 barang/halaman). Setiap baris menyediakan aksi **`+ Masuk`** dan **`Ubah`**, dan pemindaian USB Barcode Scanner langsung membuka **Laci Samping Kanan (*Slide-Over Drawer*)** dengan 4 tombol keperluan, stepper jumlah fokus otomatis, catatan opsional untuk Barang Masuk (wajib 1-klik chip untuk Rusak/Hilang/Set Fisik), serta pratinjau warna semantik jujur.
+- **Tab Riwayat Perubahan, Opname Massal, & Persetujuan**: Seluruhnya tampil penuh lebar dengan pagination, bahasa operasional Indonesia alami, dialog `ModalDialog` untuk konfirmasi & PIN Admin (4–6 digit), tanpa warna ad-hoc di luar palet Mudita Mart.
 
 ### 7.7. Halaman Laporan Penjualan (`ReportsPage.tsx`)
 - **Kartu Ringkasan Penjualan**: Omzet Kotor, Total Diskon Diberikan, Omzet Bersih (Laba Kotor), Total Transaksi Sukses, Total Transaksi Dibatalkan (*Void*).
