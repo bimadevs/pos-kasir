@@ -472,9 +472,10 @@ Seluruh tabel (Keranjang POS, Produk, Pengguna, Laporan, Opname Stok) wajib sera
 - **Badge Peran**: Admin (`Forest Green`), Cashier (`Slate / Zinc`).
 - **Tombol Tambah Pengguna**: `btnPrimary`.
 
-### 7.6. Halaman Penyesuaian Stok / Opname (`StockAdjustmentPage.tsx`)
-- **Form Opname**: Input pencarian barang, display stok sistem vs stok fisik aktual, kalkulasi selisih secara *real-time* (Hijau jika bertambah, Merah jika berkurang).
-- **Tombol Eksekusi**: `btnPrimary` dengan konfirmasi modal.
+### 7.6. Halaman Penyesuaian Stok (`StockAdjustmentPage.tsx`)
+- **Navigasi 3 Tab Segmented**: **Ubah Stok Cepat** (default), **Stok Opname Massal**, dan **Menunggu Persetujuan** (dengan badge angka tenang tanpa kedip).
+- **Ruang Kerja 2-Kolom (Ubah Stok Cepat)**: Kolom kiri (`lg:col-span-5`) memuat pemilih barang berfitur pencarian instan & USB Barcode Scanner, 4 kartu aksi visual 1-klik (*Barang Masuk*, *Barang Rusak*, *Barang Hilang*, *Set Stok Fisik*), input jumlah dengan tombol `−/+` dan pintasan cepat, chip alasan 1-klik, serta pratinjau dampak stok dengan warna semantik jujur (Emerald untuk penambahan, Rose untuk pengurangan/error, Amber untuk info persetujuan Admin). Kolom kanan (`lg:col-span-7`) memuat riwayat perubahan stok dengan pencarian, filter jenis, dan filter khusus barang terpilih.
+- **Stok Opname Massal & Persetujuan**: Menggunakan bahasa operasional Indonesia alami, dialog `ModalDialog` untuk seluruh konfirmasi & otorisasi PIN Admin (4–6 digit), tanpa warna ad-hoc di luar palet Mudita Mart.
 
 ### 7.7. Halaman Laporan Penjualan (`ReportsPage.tsx`)
 - **Kartu Ringkasan Penjualan**: Omzet Kotor, Total Diskon Diberikan, Omzet Bersih (Laba Kotor), Total Transaksi Sukses, Total Transaksi Dibatalkan (*Void*).

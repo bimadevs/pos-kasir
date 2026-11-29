@@ -3,6 +3,28 @@
 Seluruh perubahan penting pada aplikasi **Mudita Mart** didokumentasikan di file ini.
 Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), dan proyek ini mematuhi disiplin **Semantic Versioning (`MAJOR.MINOR.PATCH`) Lockstep** di seluruh manifest (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`) serta tampilan UI (`src/version.ts`).
 
+## [2.6.0] - 2026-11-30
+
+### Added
+
+- Pemilih barang instan (`ProductStockPicker`) dengan pencarian nama/SKU/barcode, navigasi keyboard (`↑`/`↓`/`Enter`/`Esc`), serta dukungan penuh **USB Barcode Scanner** di tab **Ubah Stok Cepat** dan **Stok Opname Massal**.
+- Empat kartu aksi visual 1-klik (**Barang Masuk**, **Barang Rusak**, **Barang Hilang**, **Set Stok Fisik**), stepper jumlah `−/+`, tombol tambah cepat (`+1`, `+6`, `+12`, `+24`), serta chip alasan cepat kontekstual.
+- Pencarian, filter chip jenis mutasi, dan toggle **Khusus barang terpilih** pada panel **Riwayat Perubahan Stok** (klik baris untuk langsung memilih produk ke formulir).
+- Peringatan pra-simpan dinamis bagi Petugas Stok saat perubahan mencapai ambang batas persetujuan Admin dari `store_settings`, serta tampilan pantauan status antrean persetujuan bagi peran `STOCK`.
+- Modul utilitas domain teruji (`src/utils/stockAdjustment.ts` & `src/utils/stockAdjustment.test.ts`).
+
+### Changed
+
+- Redesain menyeluruh halaman **Penyesuaian Stok** (`StockAdjustmentPage.tsx`) beserta 3 tab (**Ubah Stok Cepat**, **Stok Opname Massal**, dan **Menunggu Persetujuan**) agar selaras dengan sistem desain Mudita Mart (`DESIGN.md`), berbahasa operasional Indonesia alami, dan responsif di seluruh ukuran jendela.
+- Pratinjau dampak stok kini memakai warna semantik jujur (Emerald untuk penambahan, Rose untuk pengurangan/error, Netral jika belum berubah) lengkap dengan estimasi nilai HPP.
+- Menghapus warna `indigo` di luar palet desain, mengganti `window.confirm` pada pembatalan sesi opname dengan `ModalDialog`, dan menyederhanakan alur mulai/terapkan **Stok Opname Massal**.
+
+### Fixed
+
+- Memperbaiki bug kritis pada mode **Set Stok Fisik (`CORRECTION`)**: frontend kini mengirim angka stok fisik aktual (`>= 0`, termasuk `0` saat rak kosong) sesuai kontrak backend `CoreService::create_stock_adjustment`, bukan delta bertanda `+/-`.
+- Memperbaiki input hitungan fisik di tabel **Stok Opname Massal** agar tidak mengirim permintaan IPC di setiap ketukan tombol (commit rapi saat `Enter`, `onBlur`, atau klik `−/+`).
+- Memperbaiki validasi PIN Admin pada modal persetujuan stok dan opname agar menerima 4–6 digit sesuai `FR-AUTH-04`, serta memperbaiki tata letak responsif grid halaman penyesuaian stok.
+
 ## [2.5.1] - 2026-11-29
 
 ### Added

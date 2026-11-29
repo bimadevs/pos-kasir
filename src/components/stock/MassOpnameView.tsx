@@ -1,30 +1,112 @@
-import { ModalDialog } from "../layout/ModalDialog";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   Barcode,
   CheckCircle2,
-  FileCheck,
+  ClipboardCheck,
   FileSpreadsheet,
-  Lock,
+  KeyRound,
+  Minus,
+  Plus,
   PlusCircle,
   RefreshCw,
   Search,
-  ShieldAlert,
-  Sparkles,
+  ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   X,
 } from "lucide-react";
+import { useBarcodeScanner } from "../../hooks/useBarcodeScanner";
 import { ipc } from "../../services/ipc";
-import type { OpnameSessionDetail } from "../../types/domain";
+import type {
+  OpnameSessionDetail,
+  Product,
+  StockOpnameItem,
+} from "../../types/domain";
 import { formatDateTimeId, formatRupiah } from "../../utils/posCalculator";
 import { playErrorBeep, playScanSuccessBeep } from "../../utils/sound";
+import {
+  filterProductsForStockSearch,
+  isValidAdminPin,
+} from "../../utils/stockAdjustment";
+import { ModalDialog } from "../layout/ModalDialog";
 
 interface MassOpnameViewProps {
+  products: readonly Product[];
   onSessionCommitted?: () => void;
 }
 
+interface OpnameQtyCellProps {
+  item: StockOpnameItem;
+  onCommitQty: (itemId: string, newCount: number) => void;
+}
+
+const OpnameQtyCell: React.FC<OpnameQtyCellProps> = ({ item, onCommitQty }) => {
+  const [draft, setDraft] = useState<string>(String(item.physical_count));
+
+  useEffect(() => {
+    setDraft(String(item.physical_count));
+  }, [item.physical_count]);
+
+  const commitDraft = () => {
+    const trimmed = draft.trim();
+    if (trimmed === "") {
+      setDraft(String(item.physical_count));
+      return;
+    }
+    const parsed = Math.max(0, parseInt(trimmed, 10) || 0);
+    if (parsed !== item.physical_count) {
+      onCommitQty(item.id, parsed);
+    } else {
+      setDraft(String(item.physical_count));
+    }
+  };
+
+  return (
+    <div className="inline-flex items-center gap-1.5 justify-center">
+      <button
+        type="button"
+        aria-label={`Kurangi hitungan ${item.product_name}`}
+        onClick={() =>
+          onCommitQty(item.id, Math.max(0, item.physical_count - 1))
+        }
+        className="w-7 h-7 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-700 flex items-center justify-center cursor-pointer transition-colors"
+      >
+        <Minus className="w-3.5 h-3.5" />
+      </button>
+      <input
+        type="text"
+        inputMode="numeric"
+        aria-label={`Hitungan fisik ${item.product_name}`}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value.replace(/[^\d]/g, ""))}
+        onBlur={commitDraft}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commitDraft();
+            (e.target as HTMLInputElement).blur();
+          } else if (e.key === "Escape") {
+            setDraft(String(item.physical_count));
+            (e.target as HTMLInputElement).blur();
+          }
+        }}
+        className="w-16 h-7 px-1.5 text-center font-mono font-bold text-xs tabular-nums text-zinc-900 bg-white border border-zinc-300 rounded-lg focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
+      />
+      <button
+        type="button"
+        aria-label={`Tambah hitungan ${item.product_name}`}
+        onClick={() => onCommitQty(item.id, item.physical_count + 1)}
+        className="w-7 h-7 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-700 flex items-center justify-center cursor-pointer transition-colors"
+      >
+        <Plus className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+};
+
 export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
+  products,
   onSessionCommitted,
 }) => {
   const [detail, setDetail] = useState<OpnameSessionDetail | null>(null);
@@ -37,20 +119,27 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
   const [newSessionNotes, setNewSessionNotes] = useState<string>("");
   const [creatingSession, setCreatingSession] = useState<boolean>(false);
 
-  // Scan & Input State
-  const [scanCode, setScanCode] = useState<string>("");
+  // Scan & Count State
+  const [scanInput, setScanInput] = useState<string>("");
+  const [scanDropdownOpen, setScanDropdownOpen] = useState<boolean>(false);
+  const [scanHighlightIdx, setScanHighlightIdx] = useState<number>(0);
   const [scanQuantity, setScanQuantity] = useState<string>("1");
   const [scanMode, setScanMode] = useState<"ADD" | "REPLACE">("ADD");
   const [scanning, setScanning] = useState<boolean>(false);
-
-  // Search & Filter State
-  const [itemSearch, setItemSearch] = useState<string>("");
-  const [itemFilter, setItemFilter] = useState<"ALL" | "DISCREPANCY" | "MATCH">(
-    "ALL"
+  const [lastCountedProductId, setLastCountedProductId] = useState<string | null>(
+    null,
   );
 
-  // Commit Modal State (Admin PIN)
+  // Table Search & Filter State
+  const [itemSearch, setItemSearch] = useState<string>("");
+  const [itemFilter, setItemFilter] = useState<"ALL" | "DISCREPANCY" | "MATCH">(
+    "ALL",
+  );
+
+  // Modals State
   const [commitModalOpen, setCommitModalOpen] = useState<boolean>(false);
+  const [cancelModalOpen, setCancelModalOpen] = useState<boolean>(false);
+  const [canceling, setCanceling] = useState<boolean>(false);
   const [adminPin, setAdminPin] = useState<string>("");
   const [committing, setCommitting] = useState<boolean>(false);
   const [commitError, setCommitError] = useState<string | null>(null);
@@ -66,12 +155,10 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
         activeSessions = await ipc.listOpnameSessions("REVIEW");
       }
       const activeSession = activeSessions.find(
-        (s) => s.status === "COUNTING" || s.status === "REVIEW"
+        (s) => s.status === "COUNTING" || s.status === "REVIEW",
       );
       if (activeSession) {
-        const sessionDetail = await ipc.getOpnameSessionDetail(
-          activeSession.id
-        );
+        const sessionDetail = await ipc.getOpnameSessionDetail(activeSession.id);
         if (
           sessionDetail.session.status === "COUNTING" ||
           sessionDetail.session.status === "REVIEW"
@@ -85,9 +172,9 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
       }
     } catch (err) {
       setError(
-        `Gagal memuat sesi opname: ${
+        `Gagal memuat sesi stok opname: ${
           err instanceof Error ? err.message : String(err)
-        }`
+        }`,
       );
     } finally {
       setLoading(false);
@@ -104,12 +191,85 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
     } else {
       const now = new Date();
       setNewSessionName(
-        `Opname Fisik Toko - ${now.toLocaleDateString("id-ID")}`
+        `Stok Opname ${now.toLocaleDateString("id-ID", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        })}`,
       );
     }
   }, [detail]);
 
-  // Handle Create Session
+  const scanMatches = useMemo(() => {
+    if (!scanInput.trim()) return [];
+    return filterProductsForStockSearch(products, scanInput, 8);
+  }, [products, scanInput]);
+
+  useEffect(() => {
+    setScanHighlightIdx(0);
+  }, [scanInput]);
+
+  const recordScanIdentifier = useCallback(
+    async (identifier: string, qtyOverride?: number) => {
+      if (!detail) return;
+      const code = identifier.trim();
+      if (!code) return;
+
+      const qty =
+        qtyOverride !== undefined
+          ? qtyOverride
+          : parseInt(scanQuantity, 10);
+      const minQty = scanMode === "REPLACE" ? 0 : 1;
+      if (Number.isNaN(qty) || qty < minQty) {
+        setError(
+          scanMode === "REPLACE"
+            ? "Jumlah hitungan fisik tidak boleh negatif."
+            : "Jumlah tambahan minimal 1 unit.",
+        );
+        return;
+      }
+
+      setScanning(true);
+      setError(null);
+      try {
+        const recorded = await ipc.recordOpnameScan({
+          session_id: detail.session.id,
+          product_identifier: code,
+          count_mode: scanMode,
+          quantity: qty,
+        });
+        playScanSuccessBeep();
+        setScanInput("");
+        setScanDropdownOpen(false);
+        setScanQuantity("1");
+        setLastCountedProductId(recorded.product_id);
+        setSuccessMsg(
+          `"${recorded.product_name}" dicatat: hitungan fisik kini ${recorded.physical_count} ${recorded.unit}.`,
+        );
+        await loadActiveSession();
+        scanInputRef.current?.focus();
+      } catch (err) {
+        playErrorBeep();
+        setError(
+          `Barang "${code}" gagal dicatat: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+      } finally {
+        setScanning(false);
+      }
+    },
+    [detail, scanMode, scanQuantity, loadActiveSession],
+  );
+
+  // Global USB Barcode Scanner aktif saat sesi opname terbuka dan tidak ada modal
+  useBarcodeScanner({
+    enabled: Boolean(detail) && !commitModalOpen && !cancelModalOpen && !scanning,
+    onScan: (barcode) => {
+      void recordScanIdentifier(barcode);
+    },
+  });
+
   const handleCreateSession = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSessionName.trim()) {
@@ -123,112 +283,77 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
         session_name: newSessionName.trim(),
         notes: newSessionNotes.trim() || null,
       });
-      setSuccessMsg("Sesi opname fisik berhasil dibuka.");
+      setSuccessMsg("Sesi stok opname dimulai. Anda sudah bisa memindai atau mencari barang.");
       await loadActiveSession();
     } catch (err) {
       setError(
-        `Gagal membuka sesi opname: ${
+        `Gagal memulai sesi opname: ${
           err instanceof Error ? err.message : String(err)
-        }`
+        }`,
       );
     } finally {
       setCreatingSession(false);
     }
   };
 
-  // Handle Barcode Scan
-  const handleScanSubmit = async (e: React.FormEvent) => {
+  const handleScanFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!detail) return;
-    const code = scanCode.trim();
-    if (!code) return;
-
-    const qty = parseInt(scanQuantity, 10);
-    if (isNaN(qty) || qty <= 0) {
-      setError("Kuantitas fisik harus minimal 1 unit.");
+    if (scanDropdownOpen && scanMatches[scanHighlightIdx]) {
+      const chosen = scanMatches[scanHighlightIdx];
+      void recordScanIdentifier(chosen.barcode || chosen.sku);
       return;
     }
-
-    setScanning(true);
-    setError(null);
-    try {
-      await ipc.recordOpnameScan({
-        session_id: detail.session.id,
-        product_identifier: code,
-        count_mode: scanMode,
-        quantity: qty,
-      });
-      playScanSuccessBeep();
-      setScanCode("");
-      setScanQuantity("1");
-      setSuccessMsg(`Hitungan produk [${code}] berhasil dicatat.`);
-      await loadActiveSession();
-      scanInputRef.current?.focus();
-    } catch (err) {
-      playErrorBeep();
-      setError(
-        `Gagal mencatat scan opname: ${
-          err instanceof Error ? err.message : String(err)
-        }`
-      );
-    } finally {
-      setScanning(false);
-    }
+    void recordScanIdentifier(scanInput);
   };
 
-  // Handle Manual Qty Update
-  const handleUpdateItemQty = async (itemId: string, newCount: number) => {
-    if (!detail) return;
-    if (newCount < 0) return;
-    try {
-      await ipc.updateOpnameItemQty({
-        item_id: itemId,
-        physical_count: newCount,
-      });
-      await loadActiveSession();
-    } catch (err) {
-      setError(
-        `Gagal memperbarui kuantitas: ${
-          err instanceof Error ? err.message : String(err)
-        }`
-      );
-    }
-  };
+  const handleUpdateItemQty = useCallback(
+    async (itemId: string, newCount: number) => {
+      if (!detail || newCount < 0) return;
+      try {
+        await ipc.updateOpnameItemQty({
+          item_id: itemId,
+          physical_count: newCount,
+        });
+        await loadActiveSession();
+      } catch (err) {
+        setError(
+          `Gagal memperbarui hitungan: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        );
+      }
+    },
+    [detail, loadActiveSession],
+  );
 
-  // Handle Cancel Session
-  const handleCancelSession = async () => {
+  const handleConfirmCancelSession = async () => {
     if (!detail) return;
-    const confirm = window.confirm(
-      "Apakah Anda yakin ingin membatalkan sesi opname ini? Seluruh hitungan fisik sementara akan dihapus dan tidak ada stok yang diubah."
-    );
-    if (!confirm) return;
-
-    setLoading(true);
+    setCanceling(true);
     try {
       await ipc.cancelOpnameSession(
         detail.session.id,
-        "Dibatalkan oleh pengguna via UI"
+        "Dibatalkan oleh pengguna",
       );
-      setSuccessMsg("Sesi opname fisik berhasil dibatalkan.");
+      setCancelModalOpen(false);
+      setSuccessMsg("Sesi stok opname dibatalkan. Tidak ada stok produk yang berubah.");
       setDetail(null);
       await loadActiveSession();
     } catch (err) {
       setError(
         `Gagal membatalkan sesi: ${
           err instanceof Error ? err.message : String(err)
-        }`
+        }`,
       );
     } finally {
-      setLoading(false);
+      setCanceling(false);
     }
   };
 
-  // Handle Commit Session
   const handleCommitSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!detail) return;
-    if (!adminPin.trim()) {
-      setCommitError("PIN Admin diperlukan untuk otorisasi sinkronisasi stok.");
+    if (!isValidAdminPin(adminPin)) {
+      setCommitError("PIN Admin harus terdiri dari 4 sampai 6 digit angka.");
       return;
     }
 
@@ -242,18 +367,14 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
       setCommitModalOpen(false);
       setAdminPin("");
       setSuccessMsg(
-        `Berhasil! Sesi opname fisik "${res.session_name}" telah resmi disinkronkan ke inventaris.`
+        `Hasil stok opname "${res.session_name}" berhasil diterapkan ke inventaris.`,
       );
       setDetail(null);
       await loadActiveSession();
-      if (onSessionCommitted) {
-        onSessionCommitted();
-      }
+      onSessionCommitted?.();
     } catch (err) {
       setCommitError(
-        `Gagal komit opname: ${
-          err instanceof Error ? err.message : String(err)
-        }`
+        err instanceof Error ? err.message : String(err),
       );
     } finally {
       setCommitting(false);
@@ -263,38 +384,39 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
   const handleExportExcel = async () => {
     if (!detail) return;
     try {
-      const { buildOpnameReportWorkbook, saveWorkbookAsFile } = await import("../../utils/excelService");
+      const { buildOpnameReportWorkbook, saveWorkbookAsFile } = await import(
+        "../../utils/excelService"
+      );
       const wb = buildOpnameReportWorkbook(detail.session, detail.items);
-      const cleanName = detail.session.session_name.replace(/[^a-zA-Z0-9_-]/g, "_");
+      const cleanName = detail.session.session_name.replace(
+        /[^a-zA-Z0-9_-]/g,
+        "_",
+      );
       await saveWorkbookAsFile(
         wb,
         `Laporan_Opname_${cleanName}_${detail.session.id.slice(0, 8)}.xlsx`,
       );
-    } catch (err) {
-      console.error("Gagal mengekspor laporan opname:", err);
-      setError("Gagal membuat berkas Excel laporan opname.");
+    } catch {
+      setError("Gagal mengekspor berkas Excel laporan opname.");
     }
   };
 
-  // Discrepancy calculations
-  const items = detail?.items || [];
+  const items = detail?.items ?? [];
   const surplusItems = items.filter((i) => i.discrepancy > 0);
   const deficitItems = items.filter((i) => i.discrepancy < 0);
   const matchItems = items.filter((i) => i.discrepancy === 0);
-
   const totalDiscrepancyCost = items.reduce(
     (sum, i) => sum + i.discrepancy_cost,
-    0
+    0,
   );
 
-  // Filtered Items Table
   const filteredItems = items.filter((item) => {
+    const q = itemSearch.trim().toLowerCase();
     const matchesSearch =
-      !itemSearch.trim() ||
-      item.product_name.toLowerCase().includes(itemSearch.toLowerCase()) ||
-      item.sku.toLowerCase().includes(itemSearch.toLowerCase()) ||
-      (item.barcode &&
-        item.barcode.toLowerCase().includes(itemSearch.toLowerCase()));
+      !q ||
+      item.product_name.toLowerCase().includes(q) ||
+      item.sku.toLowerCase().includes(q) ||
+      (item.barcode && item.barcode.toLowerCase().includes(q));
 
     if (!matchesSearch) return false;
     if (itemFilter === "DISCREPANCY") return item.discrepancy !== 0;
@@ -304,27 +426,29 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
 
   if (loading) {
     return (
-      <div className="py-16 text-center text-zinc-500 text-xs">
-        <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-teal-600" />
-        Memeriksa sesi audit opname fisik...
+      <div className="bg-white rounded-2xl border border-zinc-200 p-6 space-y-4">
+        <div className="h-5 bg-zinc-100 rounded-md w-56 animate-pulse" />
+        <div className="h-24 bg-zinc-100 rounded-xl w-full animate-pulse" />
+        <div className="h-48 bg-zinc-100 rounded-xl w-full animate-pulse" />
       </div>
     );
   }
 
-  // View when NO active opname session
+  // Tampilan saat belum ada sesi opname aktif
   if (!detail) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-4">
         {successMsg && (
-          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center justify-between">
+          <div className="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>{successMsg}</span>
             </div>
             <button
               type="button"
               onClick={() => setSuccessMsg(null)}
-              className="text-emerald-700 hover:text-emerald-900"
+              aria-label="Tutup pesan"
+              className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -332,15 +456,16 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
         )}
 
         {error && (
-          <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-semibold flex items-center justify-between">
+          <div className="px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-semibold flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-600" />
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
               <span>{error}</span>
             </div>
             <button
               type="button"
               onClick={() => setError(null)}
-              className="text-rose-700 hover:text-rose-900"
+              aria-label="Tutup pesan"
+              className="text-rose-700 hover:text-rose-900 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -348,81 +473,81 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
         )}
 
         <div className="max-w-2xl mx-auto bg-white rounded-2xl border border-zinc-200 shadow-2xs overflow-hidden">
-          <div className="bg-teal-700 text-white p-6">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-teal-800/80 rounded-xl">
-                <FileCheck className="w-6 h-6 text-teal-200" />
-              </div>
-              <div>
-                <h3 className="font-bold text-base text-white">
-                  Buka Sesi Audit Opname Fisik Massal
-                </h3>
-                <p className="text-xs text-teal-100 mt-0.5">
-                  Rekonsiliasi stok fisik toko secara menyeluruh tanpa mengubah inventaris langsung sebelum komit.
-                </p>
-              </div>
+          <div className="px-6 py-5 border-b border-zinc-200 flex items-center gap-3 bg-zinc-50/60">
+            <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0">
+              <ClipboardCheck className="w-5 h-5 text-teal-700" />
+            </div>
+            <div>
+              <h2 className="text-base font-extrabold text-zinc-900 tracking-tight">
+                Mulai Stok Opname Massal
+              </h2>
+              <p className="text-xs text-zinc-600 mt-0.5">
+                Hitung stok fisik banyak barang sekaligus. Stok toko baru diperbarui setelah Admin menyetujui hasil akhir.
+              </p>
             </div>
           </div>
 
           <form
             onSubmit={(e) => void handleCreateSession(e)}
-            className="p-6 space-y-5 text-xs"
+            className="p-6 space-y-5"
           >
             <div>
-              <label className="block font-bold text-zinc-600 mb-1.5">
-                Nama / Judul Sesi Opname *
+              <label
+                htmlFor="opname-session-name"
+                className="block text-xs font-semibold text-zinc-700 mb-1.5"
+              >
+                Nama sesi opname
               </label>
               <input
+                id="opname-session-name"
                 type="text"
                 required
                 value={newSessionName}
                 onChange={(e) => setNewSessionName(e.target.value)}
-                placeholder="Contoh: Opname Akhir Bulan Oktober 2026"
-                className="w-full px-3.5 py-2.5 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 font-medium transition-colors"
+                placeholder="Contoh: Stok Opname Akhir Bulan November"
+                className="w-full h-10 px-3.5 text-sm text-zinc-900 bg-white border border-zinc-300 rounded-xl shadow-2xs focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
               />
             </div>
 
             <div>
-              <label className="block font-bold text-zinc-600 mb-1.5">
-                Keterangan / Catatan Tambahan (Opsional)
+              <label
+                htmlFor="opname-session-notes"
+                className="block text-xs font-semibold text-zinc-700 mb-1.5"
+              >
+                Catatan tambahan (opsional)
               </label>
               <textarea
-                rows={3}
+                id="opname-session-notes"
+                rows={2}
                 value={newSessionNotes}
                 onChange={(e) => setNewSessionNotes(e.target.value)}
-                placeholder="Contoh: Audit fisik oleh Tim Kasir & Supervisor saat toko tutup"
-                className="w-full px-3.5 py-2.5 border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 font-medium transition-colors resize-none placeholder:text-ink-muted"
+                placeholder="Contoh: Cek rak minuman dan makanan ringan setelah toko tutup"
+                className="w-full px-3.5 py-2.5 text-sm text-zinc-900 bg-white border border-zinc-300 rounded-xl shadow-2xs focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 resize-none placeholder:text-ink-muted"
               />
             </div>
 
-            <div className="p-4 rounded-xl bg-teal-50/70 border border-teal-200 text-teal-950 text-xs leading-relaxed space-y-1.5">
-              <div className="font-bold text-teal-900 flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-teal-600" />
-                Alur Kerja Opname Aman (Mudita Mart Invariant #2 & #7):
-              </div>
-              <ul className="list-disc list-inside space-y-1 text-teal-800">
+            <div className="rounded-xl bg-zinc-50 border border-zinc-200 p-4 text-xs text-zinc-700 space-y-1.5">
+              <div className="font-bold text-zinc-900">Cara kerja stok opname</div>
+              <ul className="list-disc list-inside space-y-1">
                 <li>
-                  Snapshot stok sistem dibekukan saat sesi dibuka sebagai acuan pembanding.
+                  Pindai barcode atau cari nama barang untuk mencatat jumlah fisik di rak.
                 </li>
                 <li>
-                  Scan barcode barang berkali-kali (Mode ADD) atau ketik langsung angka hitungan fisik (Mode REPLACE).
+                  Sistem menampilkan selisih lebih/kurang dan estimasi nilai HPP secara langsung.
                 </li>
                 <li>
-                  Selisih (Surplus / Defisit) ditampilkan secara real-time lengkap dengan nilai nominal modal HPP.
-                </li>
-                <li>
-                  Penyesuaian stok ke SQLite baru dieksekusi secara atomik saat Admin memasukkan PIN otorisasi (Commit).
+                  Stok produk di kasir tetap aman hingga Admin menekan <strong>Terapkan Hasil Opname</strong> dengan PIN.
                 </li>
               </ul>
             </div>
 
-            <div className="pt-2 flex justify-end">
+            <div className="flex justify-end">
               <button
                 type="submit"
                 disabled={creatingSession || !newSessionName.trim()}
-                className="px-6 py-3 rounded-xl bg-teal-600 hover:bg-action-hover active:bg-teal-700 active:scale-[0.98] text-white font-bold text-xs shadow-xs transition-colors cursor-pointer disabled:bg-zinc-300 disabled:cursor-not-allowed"
+                className="h-11 px-6 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:bg-zinc-200 disabled:text-zinc-500 disabled:cursor-not-allowed"
               >
-                {creatingSession ? "Membuka Sesi..." : "Mulai Sesi Opname Sekarang"}
+                {creatingSession ? "Memulai sesi..." : "Mulai Sesi Opname"}
               </button>
             </div>
           </form>
@@ -431,20 +556,20 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
     );
   }
 
-  // View when ACTIVE opname session exists
+  // Tampilan saat sesi opname sedang berjalan
   return (
-    <div className="space-y-4 text-xs">
-      {/* Feedback Alerts */}
+    <div className="space-y-4">
       {successMsg && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold flex items-center justify-between">
+        <div className="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>{successMsg}</span>
           </div>
           <button
             type="button"
             onClick={() => setSuccessMsg(null)}
-            className="text-emerald-700 hover:text-emerald-900"
+            aria-label="Tutup pesan"
+            className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -452,65 +577,64 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
       )}
 
       {error && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-semibold flex items-center justify-between">
+        <div className="px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-semibold flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-600" />
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={() => setError(null)}
-            className="text-rose-700 hover:text-rose-900"
+            aria-label="Tutup pesan"
+            className="text-rose-700 hover:text-rose-900 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Session Cockpit Bar */}
-      <div className="bg-white rounded-2xl border border-zinc-200 shadow-2xs p-4 flex items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="font-extrabold text-sm text-zinc-900">
+      {/* Bilah Status Sesi Aktif */}
+      <div className="bg-white rounded-2xl border border-zinc-200 shadow-2xs p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="text-base font-extrabold text-zinc-900 truncate">
               {detail.session.session_name}
             </h2>
-            <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
-              SESI AKTIF (COUNTING)
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-900 border border-amber-200">
+              Sedang berlangsung
             </span>
           </div>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Dibuka oleh: <strong>{detail.session.creator_name_snapshot}</strong> •{" "}
-            {formatDateTimeId(detail.session.created_at)}
-            {detail.session.notes && ` • "${detail.session.notes}"`}
+          <p className="text-xs text-zinc-600 mt-0.5">
+            Dibuka oleh <strong className="text-zinc-900">{detail.session.creator_name_snapshot}</strong> •{" "}
+            <span className="font-mono">{formatDateTimeId(detail.session.created_at)}</span>
+            {detail.session.notes ? ` • ${detail.session.notes}` : ""}
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           <button
             type="button"
             onClick={() => void loadActiveSession()}
-            className="px-3 py-2 rounded-xl border border-zinc-300 hover:bg-zinc-50 active:bg-zinc-100 text-zinc-700 font-bold transition-colors cursor-pointer flex items-center gap-1.5"
-            title="Muat ulang data sesi"
+            className="h-10 px-3.5 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            Refresh
+            Muat Ulang
           </button>
           <button
             type="button"
-            onClick={handleExportExcel}
-            className="px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs text-xs"
-            title="Unduh laporan rekonsiliasi opname 2-sheet format spreadsheet Excel"
+            onClick={() => void handleExportExcel()}
+            className="h-10 px-3.5 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5"
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
             Unduh Excel
           </button>
           <button
             type="button"
-            onClick={() => void handleCancelSession()}
-            className="px-3 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 active:bg-rose-100 font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+            onClick={() => setCancelModalOpen(true)}
+            className="h-10 px-3.5 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            Batalkan Sesi
+            Batalkan
           </button>
           <button
             type="button"
@@ -519,56 +643,46 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
               setAdminPin("");
               setCommitModalOpen(true);
             }}
-            className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-action-hover active:bg-teal-700 text-white font-bold transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
+            className="h-10 px-4 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
           >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            Komit Selisih Stok
+            <CheckCircle2 className="w-4 h-4" />
+            Terapkan Hasil Opname
           </button>
         </div>
       </div>
 
-      {/* Metrics Row */}
-      <div className="grid grid-cols-4 gap-3.5">
-        <div className="bg-white rounded-xl border border-zinc-200 p-3.5 shadow-2xs">
-          <div className="text-xs font-bold text-zinc-500">
-            Total Item Terhitung
-          </div>
-          <div className="text-xl font-extrabold font-mono text-zinc-900 mt-1">
-            {items.length} <span className="text-xs font-normal text-zinc-500">SKU</span>
+      {/* Ringkasan Angka Opname */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white rounded-xl border border-zinc-200 px-4 py-3 shadow-2xs">
+          <div className="text-xs font-semibold text-zinc-600">Barang dihitung</div>
+          <div className="text-xl font-extrabold font-mono tabular-nums text-zinc-900 mt-0.5">
+            {items.length}{" "}
+            <span className="text-xs font-sans font-normal text-zinc-500">produk</span>
           </div>
         </div>
-
-        <div className="bg-white rounded-xl border border-zinc-200 p-3.5 shadow-2xs">
-          <div className="text-xs font-bold text-emerald-700">
-            Selisih Lebih (Surplus)
-          </div>
-          <div className="text-xl font-extrabold font-mono text-emerald-600 mt-1">
+        <div className="bg-white rounded-xl border border-zinc-200 px-4 py-3 shadow-2xs">
+          <div className="text-xs font-semibold text-zinc-600">Selisih lebih</div>
+          <div className="text-xl font-extrabold font-mono tabular-nums text-emerald-700 mt-0.5">
             +{surplusItems.length}{" "}
-            <span className="text-xs font-normal text-zinc-500">SKU</span>
+            <span className="text-xs font-sans font-normal text-zinc-500">produk</span>
           </div>
         </div>
-
-        <div className="bg-white rounded-xl border border-zinc-200 p-3.5 shadow-2xs">
-          <div className="text-xs font-bold text-rose-700">
-            Selisih Kurang (Loss)
-          </div>
-          <div className="text-xl font-extrabold font-mono text-rose-600 mt-1">
+        <div className="bg-white rounded-xl border border-zinc-200 px-4 py-3 shadow-2xs">
+          <div className="text-xs font-semibold text-zinc-600">Selisih kurang</div>
+          <div className="text-xl font-extrabold font-mono tabular-nums text-rose-700 mt-0.5">
             -{deficitItems.length}{" "}
-            <span className="text-xs font-normal text-zinc-500">SKU</span>
+            <span className="text-xs font-sans font-normal text-zinc-500">produk</span>
           </div>
         </div>
-
-        <div className="bg-white rounded-xl border border-zinc-200 p-3.5 shadow-2xs">
-          <div className="text-xs font-bold text-zinc-500">
-            Nilai Nominal Selisih (HPP)
-          </div>
+        <div className="bg-white rounded-xl border border-zinc-200 px-4 py-3 shadow-2xs">
+          <div className="text-xs font-semibold text-zinc-600">Total selisih HPP</div>
           <div
-            className={`text-xl font-extrabold font-mono mt-1 ${
+            className={`text-xl font-extrabold font-mono tabular-nums mt-0.5 ${
               totalDiscrepancyCost < 0
-                ? "text-rose-600"
+                ? "text-rose-700"
                 : totalDiscrepancyCost > 0
-                ? "text-emerald-600"
-                : "text-zinc-900"
+                  ? "text-emerald-700"
+                  : "text-zinc-900"
             }`}
           >
             {formatRupiah(totalDiscrepancyCost)}
@@ -576,89 +690,149 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
         </div>
       </div>
 
-      {/* Barcode Scanner Input Card */}
+      {/* Bilah Input Pindai / Cari Barang */}
       <div className="bg-white rounded-2xl border border-zinc-200 shadow-2xs p-4">
         <form
-          onSubmit={(e) => void handleScanSubmit(e)}
-          className="flex items-center gap-3"
+          onSubmit={handleScanFormSubmit}
+          className="flex flex-col md:flex-row md:items-center gap-3"
         >
-          {/* Mode Selector */}
-          <div className="flex bg-zinc-100 p-0.5 rounded-xl border border-zinc-200 shrink-0">
+          {/* Toggle Mode */}
+          <div className="inline-flex bg-zinc-100 p-1 rounded-xl border border-zinc-200 shrink-0">
             <button
               type="button"
               onClick={() => setScanMode("ADD")}
-              className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-colors cursor-pointer flex items-center gap-1 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                 scanMode === "ADD"
                   ? "bg-action text-white shadow-xs"
-                  : "text-zinc-600 hover:text-zinc-900"
+                  : "text-zinc-700 hover:text-zinc-900"
               }`}
             >
               <PlusCircle className="w-3.5 h-3.5" />
-              Mode Tambah (+1)
+              Tambah (+)
             </button>
             <button
               type="button"
               onClick={() => setScanMode("REPLACE")}
-              className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-colors cursor-pointer flex items-center gap-1 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                 scanMode === "REPLACE"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-zinc-600 hover:text-zinc-900"
+                  ? "bg-slate-900 text-white shadow-xs"
+                  : "text-zinc-700 hover:text-zinc-900"
               }`}
             >
-              <FileCheck className="w-3.5 h-3.5" />
-              Mode Set Jumlah Pasti
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              Set Jumlah Pasti
             </button>
           </div>
 
-          {/* Barcode Input */}
-          <div className="flex-1 relative">
+          {/* Input Scan / Cari Nama Produk */}
+          <div className="flex-1 relative min-w-0">
+            <Barcode className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               ref={scanInputRef}
               type="text"
-              required
-              value={scanCode}
-              onChange={(e) => setScanCode(e.target.value)}
-              placeholder="Scan Barcode USB atau ketik Kode SKU barang fisik..."
-              className="w-full pl-9 pr-3.5 py-2 border border-zinc-300 rounded-xl font-mono text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors placeholder:font-sans placeholder:text-ink-muted"
+              value={scanInput}
+              onChange={(e) => {
+                setScanInput(e.target.value);
+                setScanDropdownOpen(true);
+              }}
+              onFocus={() => setScanDropdownOpen(true)}
+              onBlur={() => setTimeout(() => setScanDropdownOpen(false), 120)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  setScanHighlightIdx((prev) =>
+                    scanMatches.length === 0
+                      ? 0
+                      : Math.min(prev + 1, scanMatches.length - 1),
+                  );
+                } else if (e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setScanHighlightIdx((prev) => Math.max(prev - 1, 0));
+                } else if (e.key === "Escape") {
+                  setScanDropdownOpen(false);
+                }
+              }}
+              placeholder="Pindai barcode atau ketik nama / SKU barang..."
+              autoComplete="off"
+              className="w-full h-10 pl-10 pr-3.5 text-sm text-zinc-900 bg-white border border-zinc-300 rounded-xl shadow-2xs focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 placeholder:text-ink-muted"
             />
-            <Barcode className="w-4 h-4 text-zinc-400 absolute left-3 top-2.5" />
+
+            {scanDropdownOpen && scanMatches.length > 0 && (
+              <div
+                role="listbox"
+                aria-label="Hasil pencarian produk opname"
+                className="absolute left-0 right-0 top-full mt-1.5 z-30 bg-white border border-zinc-200 rounded-xl shadow-lg max-h-64 overflow-y-auto py-1"
+              >
+                {scanMatches.map((prod, idx) => (
+                  <button
+                    key={prod.id}
+                    type="button"
+                    role="option"
+                    aria-selected={idx === scanHighlightIdx}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onMouseEnter={() => setScanHighlightIdx(idx)}
+                    onClick={() =>
+                      void recordScanIdentifier(prod.barcode || prod.sku)
+                    }
+                    className={`w-full px-3.5 py-2 text-left flex items-center justify-between gap-3 cursor-pointer ${
+                      idx === scanHighlightIdx
+                        ? "bg-teal-50 text-teal-950"
+                        : "hover:bg-zinc-50"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-zinc-900 truncate">
+                        {prod.name}
+                      </div>
+                      <div className="text-xs font-mono text-ink-muted truncate">
+                        {prod.sku}
+                        {prod.barcode ? ` • ${prod.barcode}` : ""}
+                      </div>
+                    </div>
+                    <span className="text-xs font-mono font-bold text-zinc-700 shrink-0 tabular-nums">
+                      Sistem: {prod.stock} {prod.unit}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Quantity Input */}
-          <div className="w-24 shrink-0">
+          {/* Input Jumlah */}
+          <div className="flex items-center gap-2 shrink-0">
             <input
-              type="number"
-              min={1}
-              required
+              type="text"
+              inputMode="numeric"
+              aria-label="Jumlah hitungan"
               value={scanQuantity}
-              onChange={(e) => setScanQuantity(e.target.value)}
-              className="w-full px-2.5 py-2 text-center font-mono font-bold text-xs border border-zinc-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
+              onChange={(e) =>
+                setScanQuantity(e.target.value.replace(/[^\d]/g, ""))
+              }
+              className="w-20 h-10 px-2.5 text-center font-mono font-bold text-sm tabular-nums text-zinc-900 border border-zinc-300 rounded-xl focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
               placeholder="Qty"
             />
+            <button
+              type="submit"
+              disabled={scanning || !scanInput.trim()}
+              className="h-10 px-5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:bg-zinc-200 disabled:text-zinc-500 disabled:cursor-not-allowed"
+            >
+              {scanning ? "Mencatat..." : "Catat"}
+            </button>
           </div>
-
-          <button
-            type="submit"
-            disabled={scanning || !scanCode.trim()}
-            className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-action-hover active:bg-teal-700 active:scale-[0.98] text-white font-bold transition-colors cursor-pointer shadow-xs disabled:bg-zinc-200 disabled:cursor-not-allowed shrink-0"
-          >
-            {scanning ? "Mencatat..." : "Catat Hitungan"}
-          </button>
         </form>
       </div>
 
-      {/* Items Table & Search Card */}
+      {/* Tabel Hasil Hitungan Opname */}
       <div className="bg-white rounded-2xl border border-zinc-200 shadow-2xs overflow-hidden">
-        {/* Table Filter & Search Header */}
-        <div className="p-3.5 border-b border-zinc-200 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-1.5">
+        <div className="px-4 py-3 border-b border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <button
               type="button"
               onClick={() => setItemFilter("ALL")}
-              className={`px-3 py-1.5 rounded-lg font-bold text-xs cursor-pointer transition-colors ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
                 itemFilter === "ALL"
-                  ? "bg-zinc-800 text-white"
-                  : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200"
+                  ? "bg-slate-900 text-white"
+                  : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
               }`}
             >
               Semua ({items.length})
@@ -666,154 +840,124 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
             <button
               type="button"
               onClick={() => setItemFilter("DISCREPANCY")}
-              className={`px-3 py-1.5 rounded-lg font-bold text-xs cursor-pointer transition-colors ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
                 itemFilter === "DISCREPANCY"
                   ? "bg-rose-700 text-white"
-                  : "bg-rose-50 text-rose-700 hover:bg-rose-100"
+                  : "bg-rose-50 text-rose-800 hover:bg-rose-100"
               }`}
             >
-              Hanya Selisih ({surplusItems.length + deficitItems.length})
+              Ada Selisih ({surplusItems.length + deficitItems.length})
             </button>
             <button
               type="button"
               onClick={() => setItemFilter("MATCH")}
-              className={`px-3 py-1.5 rounded-lg font-bold text-xs cursor-pointer transition-colors ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
                 itemFilter === "MATCH"
                   ? "bg-emerald-700 text-white"
-                  : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                  : "bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
               }`}
             >
-              Sesuai ({matchItems.length})
+              Cocok ({matchItems.length})
             </button>
           </div>
 
-          <div className="w-72 relative">
+          <div className="w-full sm:w-72 relative">
+            <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={itemSearch}
               onChange={(e) => setItemSearch(e.target.value)}
-              placeholder="Cari nama barang, barcode, SKU..."
-              className="w-full pl-8 pr-3 py-1.5 border border-zinc-300 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-teal-500"
+              placeholder="Saring daftar barang..."
+              aria-label="Saring daftar barang opname"
+              className="w-full h-9 pl-8 pr-3 text-xs text-zinc-900 bg-zinc-50/70 border border-zinc-300 rounded-lg focus:bg-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
             />
-            <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-2" />
           </div>
         </div>
 
-        {/* Table Content */}
         <div className="overflow-x-auto max-h-[460px] overflow-y-auto">
           <table className="w-full text-left border-collapse">
-            <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-bold text-zinc-600 sticky top-0 z-10">
+            <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-semibold text-zinc-600 sticky top-0 z-10">
               <tr>
-                <th className="py-2.5 px-3.5">SKU / Barcode</th>
-                <th className="py-2.5 px-3.5">Nama Produk</th>
-                <th className="py-2.5 px-3.5 text-center">Stok sistem</th>
-                <th className="py-2.5 px-3.5 text-center">Hitungan Fisik</th>
-                <th className="py-2.5 px-3.5 text-center">Selisih Unit</th>
-                <th className="py-2.5 px-3.5 text-right">Nilai Selisih (HPP)</th>
+                <th className="py-3 px-4">Produk</th>
+                <th className="py-3 px-4 text-right">Stok sistem</th>
+                <th className="py-3 px-4 text-center">Hitungan fisik</th>
+                <th className="py-3 px-4 text-right">Selisih</th>
+                <th className="py-3 px-4 text-right">Nilai selisih (HPP)</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100">
+            <tbody className="divide-y divide-zinc-100 text-xs">
               {filteredItems.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-zinc-400">
-                    Belum ada item opname yang cocok dengan filter.
+                  <td colSpan={5} className="py-14 px-6 text-center text-zinc-500">
+                    {items.length === 0
+                      ? "Belum ada barang yang dihitung. Pindai barcode atau ketik nama barang di atas untuk mulai menghitung."
+                      : "Tidak ada barang yang cocok dengan filter saat ini."}
                   </td>
                 </tr>
               ) : (
                 filteredItems.map((item) => {
                   const isSurplus = item.discrepancy > 0;
                   const isDeficit = item.discrepancy < 0;
+                  const isRecentlyCounted =
+                    lastCountedProductId === item.product_id;
 
                   return (
                     <tr
                       key={item.id}
-                      className={`hover:bg-zinc-50/70 transition-colors ${
-                        isDeficit
-                          ? "bg-rose-50/30"
-                          : isSurplus
-                          ? "bg-emerald-50/30"
-                          : ""
+                      className={`transition-colors ${
+                        isRecentlyCounted
+                          ? "bg-teal-50/70"
+                          : isDeficit
+                            ? "bg-rose-50/35 hover:bg-rose-50/60"
+                            : isSurplus
+                              ? "bg-emerald-50/35 hover:bg-emerald-50/60"
+                              : "hover:bg-zinc-50"
                       }`}
                     >
-                      <td className="py-2.5 px-3.5 font-mono">
-                        <div className="font-bold text-zinc-900">{item.sku}</div>
-                        <div className="text-xs text-zinc-400">
-                          {item.barcode || "Tanpa Barcode"}
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3.5">
-                        <div className="font-semibold text-zinc-900">
+                      <td className="py-3 px-4">
+                        <div className="text-sm font-semibold text-zinc-900">
                           {item.product_name}
                         </div>
-                        <div className="text-xs text-zinc-400">
-                          Satuan: {item.unit} • HPP:{" "}
-                          {formatRupiah(item.cost_price_snapshot)}
+                        <div className="text-xs text-ink-muted font-mono">
+                          {item.sku}
+                          {item.barcode ? ` • ${item.barcode}` : ""}
+                          <span className="font-sans">
+                            {" "}
+                            • {item.unit} • HPP {formatRupiah(item.cost_price_snapshot)}
+                          </span>
                         </div>
                       </td>
-                      <td className="py-2.5 px-3.5 text-center font-mono font-semibold text-zinc-600">
+                      <td className="py-3 px-4 text-right font-mono font-semibold text-zinc-700 tabular-nums">
                         {item.system_stock_snapshot}
                       </td>
-                      <td className="py-2.5 px-3.5 text-center">
-                        <div className="inline-flex items-center gap-1.5 justify-center">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleUpdateItemQty(
-                                item.id,
-                                Math.max(0, item.physical_count - 1)
-                              )
-                            }
-                            className="w-6 h-6 rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-bold flex items-center justify-center cursor-pointer text-xs"
-                          >
-                            -
-                          </button>
-                          <input
-                            type="number"
-                            min={0}
-                            value={item.physical_count}
-                            onChange={(e) => {
-                              const val = Math.max(
-                                0,
-                                parseInt(e.target.value, 10) || 0
-                              );
-                              void handleUpdateItemQty(item.id, val);
-                            }}
-                            className="w-16 px-1.5 py-1 text-center font-mono font-bold text-xs border border-zinc-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-teal-500"
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleUpdateItemQty(
-                                item.id,
-                                item.physical_count + 1
-                              )
-                            }
-                            className="w-6 h-6 rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-bold flex items-center justify-center cursor-pointer text-xs"
-                          >
-                            +
-                          </button>
-                        </div>
+                      <td className="py-3 px-4 text-center">
+                        <OpnameQtyCell
+                          item={item}
+                          onCommitQty={(id, count) =>
+                            void handleUpdateItemQty(id, count)
+                          }
+                        />
                       </td>
-                      <td className="py-2.5 px-3.5 text-center font-mono font-bold">
+                      <td className="py-3 px-4 text-right font-mono font-bold tabular-nums">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs ${
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs ${
                             isDeficit
                               ? "bg-rose-100 text-rose-800"
                               : isSurplus
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-zinc-100 text-zinc-600"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-zinc-100 text-zinc-600"
                           }`}
                         >
                           {isSurplus ? `+${item.discrepancy}` : item.discrepancy}
                         </span>
                       </td>
                       <td
-                        className={`py-2.5 px-3.5 text-right font-mono font-bold tabular-nums ${
+                        className={`py-3 px-4 text-right font-mono font-bold tabular-nums ${
                           isDeficit
-                            ? "text-rose-600"
+                            ? "text-rose-700"
                             : isSurplus
-                            ? "text-emerald-700"
-                            : "text-zinc-400"
+                              ? "text-emerald-700"
+                              : "text-zinc-500"
                         }`}
                       >
                         {formatRupiah(item.discrepancy_cost)}
@@ -827,98 +971,166 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
         </div>
       </div>
 
-      {/* Admin Authorization PIN Modal to Commit Opname */}
+      {/* Modal Konfirmasi Batalkan Sesi */}
+      {cancelModalOpen && (
+        <ModalDialog
+          aria-label="Konfirmasi batal sesi opname"
+          onDismiss={canceling ? undefined : () => setCancelModalOpen(false)}
+        >
+          <div className="bg-white rounded-2xl border border-zinc-200 shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="px-6 py-4 border-b border-zinc-100 flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-zinc-900">
+                Batalkan Sesi Opname?
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCancelModalOpen(false)}
+                aria-label="Tutup dialog"
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-6 text-sm text-zinc-700 leading-relaxed">
+              Seluruh hitungan sementara di sesi{" "}
+              <strong className="text-zinc-900">
+                &ldquo;{detail.session.session_name}&rdquo;
+              </strong>{" "}
+              akan dihapus dan tidak ada stok produk yang diubah.
+            </div>
+            <div className="px-6 py-3.5 bg-zinc-50 border-t border-zinc-100 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                data-dialog-focus
+                onClick={() => setCancelModalOpen(false)}
+                disabled={canceling}
+                className="h-10 px-4 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-xs font-bold text-zinc-700 cursor-pointer"
+              >
+                Kembali
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmCancelSession()}
+                disabled={canceling}
+                className="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
+              >
+                {canceling ? "Membatalkan..." : "Ya, Batalkan Sesi"}
+              </button>
+            </div>
+          </div>
+        </ModalDialog>
+      )}
+
+      {/* Modal Otorisasi PIN Admin untuk Menerapkan Hasil Opname */}
       {commitModalOpen && (
-        <ModalDialog aria-label="Otorisasi opname fisik" onDismiss={committing ? undefined : () => setCommitModalOpen(false)}>
+        <ModalDialog
+          aria-label="Terapkan hasil stok opname"
+          onDismiss={committing ? undefined : () => setCommitModalOpen(false)}
+        >
           <div className="bg-white rounded-2xl shadow-2xl border border-zinc-200 w-full max-w-md overflow-hidden">
-            <div className="bg-teal-700 text-white p-5 flex items-center justify-between">
+            <div className="px-6 py-4 border-b border-zinc-100 flex items-center justify-between bg-white">
               <div className="flex items-center gap-2">
-                <ShieldAlert className="w-5 h-5 text-teal-200" />
-                <h3 className="font-bold text-sm text-white">
-                  Otorisasi Admin: Komit Opname Fisik
+                <ShieldCheck className="w-5 h-5 text-teal-700" />
+                <h3 className="text-base font-extrabold text-zinc-900 tracking-tight">
+                  Terapkan Hasil Stok Opname
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setCommitModalOpen(false)}
-                className="text-teal-200 hover:text-white cursor-pointer"
+                aria-label="Tutup dialog"
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form
-              onSubmit={(e) => void handleCommitSubmit(e)}
-              className="p-6 space-y-4 text-xs"
-            >
-              {commitError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-semibold flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                  <span>{commitError}</span>
-                </div>
-              )}
+            <form onSubmit={(e) => void handleCommitSubmit(e)}>
+              <div className="p-6 space-y-4">
+                {commitError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-semibold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>{commitError}</span>
+                  </div>
+                )}
 
-              <p className="text-zinc-600 leading-relaxed">
-                Anda akan menerapkan seluruh hasil audit fisik sesi{" "}
-                <strong>"{detail.session.session_name}"</strong>.
-                Selisih stok akan otomatis dicatat sebagai mutasi koreksi stok resmi di database inventaris.
-              </p>
+                <p className="text-sm text-zinc-700 leading-relaxed">
+                  Selisih dari sesi{" "}
+                  <strong className="text-zinc-900">
+                    &ldquo;{detail.session.session_name}&rdquo;
+                  </strong>{" "}
+                  akan langsung memperbarui stok produk di katalog.
+                </p>
 
-              <div className="p-3 bg-zinc-50 border border-zinc-200 rounded-xl space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-zinc-500">Total Item Terhitung:</span>
-                  <strong className="font-mono text-zinc-900">{items.length} SKU</strong>
+                <div className="p-3.5 bg-zinc-50 border border-zinc-200 rounded-xl space-y-1.5 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-zinc-600">Barang dihitung</span>
+                    <strong className="font-mono text-zinc-900 tabular-nums">
+                      {items.length} produk
+                    </strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-zinc-600">Selisih kurang</span>
+                    <strong className="font-mono text-rose-700 tabular-nums">
+                      {deficitItems.length} produk
+                    </strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-zinc-600">Selisih lebih</span>
+                    <strong className="font-mono text-emerald-700 tabular-nums">
+                      {surplusItems.length} produk
+                    </strong>
+                  </div>
+                  <div className="flex justify-between pt-2 border-t border-zinc-200">
+                    <span className="font-bold text-zinc-800">
+                      Total nilai selisih HPP
+                    </span>
+                    <strong className="font-mono font-bold text-zinc-900 tabular-nums">
+                      {formatRupiah(totalDiscrepancyCost)}
+                    </strong>
+                  </div>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-zinc-500">Item Selisih Kurang:</span>
-                  <strong className="font-mono text-rose-600">{deficitItems.length} SKU</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-zinc-500">Item Selisih Lebih:</span>
-                  <strong className="font-mono text-emerald-600">{surplusItems.length} SKU</strong>
-                </div>
-                <div className="flex justify-between pt-1 border-t border-zinc-200">
-                  <span className="font-bold text-zinc-700">Total Nilai Selisih HPP:</span>
-                  <strong className="font-mono font-bold text-zinc-900">
-                    {formatRupiah(totalDiscrepancyCost)}
-                  </strong>
-                </div>
-              </div>
 
-              <div>
-                <label className="block font-bold text-zinc-600 mb-1">
-                  Masukkan PIN Admin Otorisasi *
-                </label>
-                <div className="relative">
+                <div>
+                  <label
+                    htmlFor="opname-admin-pin"
+                    className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 mb-1.5"
+                  >
+                    <KeyRound className="w-3.5 h-3.5 text-zinc-500" />
+                    PIN Admin (4–6 digit)
+                  </label>
                   <input
+                    id="opname-admin-pin"
                     type="password"
+                    inputMode="numeric"
                     required
                     data-dialog-focus
-                    maxLength={10}
+                    maxLength={6}
                     value={adminPin}
-                    onChange={(e) => setAdminPin(e.target.value)}
-                    placeholder="Masukkan PIN Admin..."
-                    className="w-full pl-9 pr-3.5 py-2.5 border border-zinc-300 rounded-xl font-mono text-sm tracking-widest focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
+                    onChange={(e) =>
+                      setAdminPin(e.target.value.replace(/\D/g, ""))
+                    }
+                    placeholder="••••••"
+                    className="w-full h-11 px-3.5 border border-zinc-300 rounded-xl font-mono text-center text-lg tracking-widest font-bold text-zinc-900 focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20"
                   />
-                  <Lock className="w-4 h-4 text-zinc-400 absolute left-3 top-3" />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-zinc-200">
+              <div className="px-6 py-3.5 bg-zinc-50 border-t border-zinc-100 flex items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setCommitModalOpen(false)}
                   disabled={committing}
-                  className="px-4 py-2.5 rounded-xl border border-zinc-300 font-bold text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer text-xs"
+                  className="h-10 px-4 rounded-xl border border-zinc-300 bg-white text-xs font-bold text-zinc-700 hover:bg-zinc-50 transition-colors cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  disabled={committing || !adminPin.trim()}
-                  className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-action-hover active:bg-teal-700 text-white font-bold transition-colors cursor-pointer shadow-xs disabled:bg-zinc-300 text-xs"
+                  disabled={committing || !isValidAdminPin(adminPin)}
+                  className="h-10 px-5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed text-white text-xs font-bold transition-colors cursor-pointer shadow-xs disabled:bg-zinc-200 disabled:text-zinc-500 disabled:cursor-not-allowed"
                 >
-                  {committing ? "Menyinkronkan..." : "Otorisasi & Komit Stok"}
+                  {committing ? "Menerapkan..." : "Terapkan Stok"}
                 </button>
               </div>
             </form>
