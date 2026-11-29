@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import {
   Barcode,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Package,
@@ -197,37 +198,49 @@ export const StockCatalogTable: React.FC<StockCatalogTableProps> = ({
           <div className="flex flex-wrap items-center gap-2.5">
             <label className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-600">
               <span>Kategori</span>
-              <select
-                value={categoryFilter}
-                onChange={(e) => {
-                  setCategoryFilter(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="h-9 px-3 rounded-lg border border-zinc-300 bg-white text-xs font-semibold text-zinc-800 focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 cursor-pointer"
-              >
-                <option value="ALL">Semua kategori</option>
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
+              <span className="relative inline-flex items-center">
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => {
+                    setCategoryFilter(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="h-9 appearance-none pl-3 pr-8 rounded-lg border border-zinc-300 bg-white text-xs font-semibold text-zinc-800 leading-normal focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 cursor-pointer"
+                >
+                  <option value="ALL">Semua kategori</option>
+                  {categories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5 text-zinc-500 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
+                />
+              </span>
             </label>
 
             <label className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-600">
               <span>Urutkan</span>
-              <select
-                value={sortOption}
-                onChange={(e) => {
-                  setSortOption(e.target.value as StockSortOption);
-                  setCurrentPage(1);
-                }}
-                className="h-9 px-3 rounded-lg border border-zinc-300 bg-white text-xs font-semibold text-zinc-800 focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 cursor-pointer"
-              >
-                <option value="NAME_ASC">Nama A–Z</option>
-                <option value="STOCK_ASC">Stok tersedikit</option>
-                <option value="STOCK_DESC">Stok terbanyak</option>
-              </select>
+              <span className="relative inline-flex items-center">
+                <select
+                  value={sortOption}
+                  onChange={(e) => {
+                    setSortOption(e.target.value as StockSortOption);
+                    setCurrentPage(1);
+                  }}
+                  className="h-9 appearance-none pl-3 pr-8 rounded-lg border border-zinc-300 bg-white text-xs font-semibold text-zinc-800 leading-normal focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 cursor-pointer"
+                >
+                  <option value="NAME_ASC">Nama A–Z</option>
+                  <option value="STOCK_ASC">Stok tersedikit</option>
+                  <option value="STOCK_DESC">Stok terbanyak</option>
+                </select>
+                <ChevronDown
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5 text-zinc-500 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
+                />
+              </span>
             </label>
 
             {hasActiveFilter && (

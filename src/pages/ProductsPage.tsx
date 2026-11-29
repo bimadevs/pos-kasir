@@ -42,6 +42,7 @@ import { useAuth } from "../context/AuthContext";
 export const ProductsPage: React.FC = () => {
   const { isAdmin, canManageProductPrices, canViewCostPrice } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
+  const [allCatalogProducts, setAllCatalogProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [search, setSearch] = useState<string>("");
   const [stockFilter, setStockFilter] = useState<
@@ -94,6 +95,9 @@ export const ProductsPage: React.FC = () => {
         only_active: !includeInactive,
       });
       setProducts(list);
+      if (!search.trim()) {
+        setAllCatalogProducts(list);
+      }
     } catch (err) {
       setFeedback({
         type: "error",
@@ -167,13 +171,16 @@ export const ProductsPage: React.FC = () => {
     }
   };
 
+  const optionSourceProducts =
+    allCatalogProducts.length > 0 ? allCatalogProducts : products;
+
   const categoryOptions = useMemo(
-    () => buildCategoryOptions(products, formCategory),
-    [products, formCategory],
+    () => buildCategoryOptions(optionSourceProducts, formCategory),
+    [optionSourceProducts, formCategory],
   );
   const unitOptions = useMemo(
-    () => buildUnitOptions(products, formUnit),
-    [products, formUnit],
+    () => buildUnitOptions(optionSourceProducts, formUnit),
+    [optionSourceProducts, formUnit],
   );
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -271,7 +278,13 @@ export const ProductsPage: React.FC = () => {
         is_active: formIsActive,
         price_tiers: formPriceTiers,
       };
-      await ipc.upsertProduct(payload);
+      const saved = await ipc.upsertProduct(payload);
+      setAllCatalogProducts((prev) => {
+        const exists = prev.some((p) => p.id === saved.id);
+        return exists
+          ? prev.map((p) => (p.id === saved.id ? saved : p))
+          : [saved, ...prev];
+      });
       setModalOpen(false);
       setModalError(null);
       await loadProducts();
