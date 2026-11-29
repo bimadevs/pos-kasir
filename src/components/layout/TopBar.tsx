@@ -12,11 +12,13 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import { useTerminal } from "../../context/TerminalContext";
 import type { AppNavTab } from "../../types/domain";
+import { getBlockingShiftForLogout } from "../../utils/logoutGuard";
 import { APP_VERSION_LABEL } from "../../version";
 
 interface TopBarProps {
   activeTab: AppNavTab;
   onSelectTab: (tab: AppNavTab) => void;
+  onRequestLogout: () => void;
 }
 
 interface NavItem {
@@ -26,7 +28,11 @@ interface NavItem {
   visible: boolean;
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ activeTab, onSelectTab }) => {
+export const TopBar: React.FC<TopBarProps> = ({
+  activeTab,
+  onSelectTab,
+  onRequestLogout,
+}) => {
   const {
     user,
     isAdmin,
@@ -36,10 +42,10 @@ export const TopBar: React.FC<TopBarProps> = ({ activeTab, onSelectTab }) => {
     canAdjustStock,
     canViewReports,
     canManageUsers,
-    logout,
   } = useAuth();
   const { terminalStatus, activeShift } = useTerminal();
   const [clock, setClock] = useState<string>("");
+  const ownActiveShift = getBlockingShiftForLogout(user, activeShift);
 
   useEffect(() => {
     const updateClock = () => {
@@ -165,9 +171,17 @@ export const TopBar: React.FC<TopBarProps> = ({ activeTab, onSelectTab }) => {
         </div>
         <button
           type="button"
-          onClick={() => void logout()}
-          title="Keluar dari akun"
-          aria-label="Keluar dari akun"
+          onClick={onRequestLogout}
+          title={
+            ownActiveShift
+              ? "Shift masih aktif — tutup shift terlebih dahulu sebelum keluar"
+              : "Keluar dari akun"
+          }
+          aria-label={
+            ownActiveShift
+              ? "Keluar dari akun (tutup shift terlebih dahulu)"
+              : "Keluar dari akun"
+          }
           className="flex size-9 shrink-0 items-center justify-center rounded-lg text-emerald-50 hover:bg-rose-800 transition-colors cursor-pointer"
         >
           <LogOut className="size-4" aria-hidden="true" />

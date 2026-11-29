@@ -71,8 +71,11 @@ pub async fn auth_login(state: DispatcherState<'_>, req: LoginRequest) -> AppRes
 }
 
 #[tauri::command]
-pub async fn auth_logout(state: DispatcherState<'_>) -> AppResult<()> {
-    state.logout().await
+pub async fn auth_logout(
+    state: DispatcherState<'_>,
+    force: Option<bool>,
+) -> AppResult<()> {
+    state.logout(force.unwrap_or(false)).await
 }
 
 #[tauri::command]

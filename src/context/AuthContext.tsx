@@ -26,6 +26,7 @@ interface AuthContextValue {
   loadingAuth: boolean;
   login: (req: LoginRequest) => Promise<AuthSession>;
   logout: () => Promise<void>;
+  forceLogout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -63,7 +64,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   useEffect(() => {
     const handleSessionExpired = () => {
       setSession(null);
-      void ipc.logout().catch(() => {});
+      void ipc.logout(true).catch(() => {});
     };
     window.addEventListener("muditamart:session-expired", handleSessionExpired);
     return () => {
@@ -81,8 +82,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const logout = useCallback(async (): Promise<void> => {
+    await ipc.logout(false);
+    setSession(null);
+  }, []);
+
+  const forceLogout = useCallback(async (): Promise<void> => {
     try {
-      await ipc.logout();
+      await ipc.logout(true);
     } finally {
       setSession(null);
     }
@@ -124,6 +130,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         loadingAuth,
         login,
         logout,
+        forceLogout,
       }}
     >
       {children}

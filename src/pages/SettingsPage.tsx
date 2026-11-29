@@ -17,6 +17,13 @@ import { useAuth } from "../context/AuthContext";
 import { useTerminal } from "../context/TerminalContext";
 import { ipc } from "../services/ipc";
 import type { BackupPreview, LocalPrinterInfo, PrinterConfig } from "../types/domain";
+import {
+  hasPrinterDraftChanges,
+  normalizePrinterConfig,
+  printerConfigFingerprint,
+  shouldSyncPrinterDraft,
+  VIRTUAL_PRINTER_NAME,
+} from "../utils/printerSettingsDraft";
 import { APP_VERSION_LABEL } from "../version";
 
 function readMaintenanceNote(key: string): string | null {
@@ -41,8 +48,6 @@ function printerTestKey(config: PrinterConfig): string {
   ])}`;
 }
 
-const VIRTUAL_PRINTER_NAME = "Mudita Mart Virtual Thermal Printer (Simulasi)";
-
 function formatPrinterOptionLabel(
   info: LocalPrinterInfo,
   savedPrinterName: string
@@ -55,29 +60,41 @@ function formatPrinterOptionLabel(
 }
 
 export const SettingsPage: React.FC = () => {
-  const { isAdmin, logout } = useAuth();
+  const { isAdmin, forceLogout } = useAuth();
   const { terminalStatus, refreshTerminalStatus, openReceiptPreview } =
     useTerminal();
 
   const cfg = terminalStatus?.config;
   const isServer = cfg?.terminal_mode === "SERVER";
-  const savedPrinterName = cfg?.printer.printer_name || VIRTUAL_PRINTER_NAME;
+  const savedPrinter = React.useMemo(
+    () => normalizePrinterConfig(cfg?.printer),
+    [
+      cfg?.printer.printer_name,
+      cfg?.printer.paper_width,
+      cfg?.printer.left_margin_chars,
+      cfg?.printer.auto_open_drawer,
+      cfg?.printer.preview_on_screen,
+    ]
+  );
+  const savedPrinterName = savedPrinter.printer_name;
+  const savedPrinterFingerprint = printerConfigFingerprint(savedPrinter);
 
   // Printer state (Local Terminal)
   const [printerDetails, setPrinterDetails] = useState<LocalPrinterInfo[]>([]);
   const [refreshingPrinters, setRefreshingPrinters] = useState<boolean>(false);
-  const [printerName, setPrinterName] = useState<string>(savedPrinterName);
-  const [paperWidth, setPaperWidth] = useState<number>(
-    cfg?.printer.paper_width || 58
-  );
+  const [printerName, setPrinterName] = useState<string>(savedPrinter.printer_name);
+  const [paperWidth, setPaperWidth] = useState<number>(savedPrinter.paper_width);
   const [leftMarginChars, setLeftMarginChars] = useState<number>(
-    cfg?.printer.left_margin_chars ?? 0
+    savedPrinter.left_margin_chars ?? 0
   );
   const [autoOpenDrawer, setAutoOpenDrawer] = useState<boolean>(
-    cfg?.printer.auto_open_drawer ?? true
+    savedPrinter.auto_open_drawer
   );
   const [previewOnScreen, setPreviewOnScreen] = useState<boolean>(
-    cfg?.printer.preview_on_screen ?? true
+    savedPrinter.preview_on_screen
+  );
+  const lastSyncedPrinterRef = useRef<string | null>(
+    cfg?.printer ? savedPrinterFingerprint : null
   );
 
   // Store & LAN state (Admin only)
@@ -179,15 +196,48 @@ export const SettingsPage: React.FC = () => {
     void loadSettings();
   }, [loadSettings]);
 
+  const currentPrinterDraft: PrinterConfig = React.useMemo(
+    () => ({
+      printer_name: printerName,
+      paper_width: paperWidth,
+      left_margin_chars: leftMarginChars,
+      auto_open_drawer: autoOpenDrawer,
+      preview_on_screen: previewOnScreen,
+    }),
+    [printerName, paperWidth, leftMarginChars, autoOpenDrawer, previewOnScreen]
+  );
+
+  const hasUnsavedPrinterChanges = hasPrinterDraftChanges(
+    currentPrinterDraft,
+    savedPrinter
+  );
+
   useEffect(() => {
-    if (cfg?.printer) {
-      setPrinterName(cfg.printer.printer_name || "Mudita Mart Virtual Thermal Printer (Simulasi)");
-      setPaperWidth(cfg.printer.paper_width || 58);
-      setLeftMarginChars(cfg.printer.left_margin_chars ?? 0);
-      setAutoOpenDrawer(cfg.printer.auto_open_drawer ?? true);
-      setPreviewOnScreen(cfg.printer.preview_on_screen ?? true);
+    if (
+      shouldSyncPrinterDraft({
+        hasLoadedConfig: Boolean(cfg?.printer),
+        lastSyncedFingerprint: lastSyncedPrinterRef.current,
+        nextSavedFingerprint: savedPrinterFingerprint,
+        isDirty: hasUnsavedPrinterChanges,
+      })
+    ) {
+      setPrinterName(savedPrinter.printer_name);
+      setPaperWidth(savedPrinter.paper_width);
+      setLeftMarginChars(savedPrinter.left_margin_chars ?? 0);
+      setAutoOpenDrawer(savedPrinter.auto_open_drawer);
+      setPreviewOnScreen(savedPrinter.preview_on_screen);
+      lastSyncedPrinterRef.current = savedPrinterFingerprint;
     }
-  }, [cfg]);
+  }, [cfg?.printer, savedPrinter, savedPrinterFingerprint, hasUnsavedPrinterChanges]);
+
+  const handleResetPrinterDraft = () => {
+    setPrinterName(savedPrinter.printer_name);
+    setPaperWidth(savedPrinter.paper_width);
+    setLeftMarginChars(savedPrinter.left_margin_chars ?? 0);
+    setAutoOpenDrawer(savedPrinter.auto_open_drawer);
+    setPreviewOnScreen(savedPrinter.preview_on_screen);
+    lastSyncedPrinterRef.current = savedPrinterFingerprint;
+  };
 
   const handleSavePrinter = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -200,6 +250,7 @@ export const SettingsPage: React.FC = () => {
         preview_on_screen: previewOnScreen,
       };
       await ipc.updatePrinterConfig(newPrinter);
+      lastSyncedPrinterRef.current = printerConfigFingerprint(newPrinter);
       await refreshTerminalStatus();
       setFeedback({
         type: "success",
@@ -385,7 +436,7 @@ export const SettingsPage: React.FC = () => {
     void runDatabaseAction("restore", async () => {
       await ipc.restoreDatabase(restorePreview.path, restorePreview);
       setRestorePreview(null);
-      await logout();
+      await forceLogout();
     });
   };
 
@@ -426,7 +477,7 @@ export const SettingsPage: React.FC = () => {
   const selectedPrinterInfo =
     effectivePrinters.find((p) => p.name === printerName) ??
     effectivePrinters[0];
-  const isSelectedSaved = printerName === savedPrinterName;
+  const isSelectedSaved = !hasUnsavedPrinterChanges;
 
   return (
     <div className="flex-1 overflow-y-auto p-6 bg-zinc-100/70 space-y-5">
@@ -692,6 +743,15 @@ export const SettingsPage: React.FC = () => {
                 <Save className="w-3.5 h-3.5" />
                 Simpan pengaturan printer
               </button>
+              {hasUnsavedPrinterChanges && (
+                <button
+                  type="button"
+                  onClick={handleResetPrinterDraft}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-zinc-300 hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-700 font-semibold transition-colors cursor-pointer shadow-2xs"
+                >
+                  Batalkan perubahan
+                </button>
+              )}
             </div>
           </form>
         </div>

@@ -1,6 +1,7 @@
 use crate::error::{AppError, AppResult};
 use crate::lan::middleware::{
     authenticate_request, extract_header_str, verify_pairing_header, HEADER_SESSION_TOKEN,
+    HEADER_TERMINAL_NAME,
 };
 use crate::lan::pairing::{self, PairingRequest, PairingResponse, PairingServer};
 use crate::lan::tls::LanTlsIdentity;
@@ -249,13 +250,22 @@ async fn handle_login(
     Ok(Json(session))
 }
 
+#[derive(Debug, Default, Deserialize)]
+pub struct LogoutQuery {
+    pub force: Option<bool>,
+}
+
 async fn handle_logout(
     State(state): State<LanServerState>,
     headers: HeaderMap,
+    Query(query): Query<LogoutQuery>,
 ) -> AppResult<Json<serde_json::Value>> {
     verify_pairing_header(&state.core, &headers)?;
+    let terminal_name = extract_header_str(&headers, HEADER_TERMINAL_NAME);
     if let Some(token) = extract_header_str(&headers, HEADER_SESSION_TOKEN) {
-        state.core.logout(token)?;
+        state
+            .core
+            .logout(token, terminal_name, query.force.unwrap_or(false))?;
     }
     Ok(Json(serde_json::json!({ "ok": true })))
 }

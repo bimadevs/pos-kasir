@@ -144,7 +144,8 @@ export const ipc = {
 
   // 2. Autentikasi
   login: (req: LoginRequest) => callCommand<AuthSession>("auth_login", { req }),
-  logout: () => callCommand<void>("auth_logout"),
+  logout: (force = false) =>
+    callCommand<void>("auth_logout", force ? { force: true } : undefined),
   getActiveSession: () =>
     callCommand<AuthSession | null>("get_active_session"),
 

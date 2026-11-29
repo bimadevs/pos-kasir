@@ -3,6 +3,25 @@
 Seluruh perubahan penting pada aplikasi **Mudita Mart** didokumentasikan di file ini.
 Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), dan proyek ini mematuhi disiplin **Semantic Versioning (`MAJOR.MINOR.PATCH`) Lockstep** di seluruh manifest (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`) serta tampilan UI (`src/version.ts`).
 
+## [2.5.1] - 2026-11-29
+
+### Added
+
+- Validasi ganda penolakan logout (UI dan backend Rust) saat pengguna (`Cashier` maupun `Admin`) masih memiliki shift aktif di terminal berjalan.
+- Dialog peringatan penolakan logout dengan aksi langsung **Tutup Shift Sekarang** lintas halaman, dilanjutkan ringkasan rekonsiliasi Z-Report dan tombol **Selesai & Keluar Akun**.
+- Tombol **Batalkan perubahan** pada formulir pengaturan printer lokal ketika terdapat draft yang belum disimpan.
+
+### Changed
+
+- Highlight baris aktif pada dropdown pencarian produk POS diperjelas dengan latar hijau kontras tinggi, garis aksen kiri 4px, badge petunjuk `↵ Enter`, auto-scroll saat navigasi panah atas/bawah, serta sinkronisasi hover mouse dan atribut ARIA.
+- Highlight baris terpilih pada tabel keranjang belanja dipertegas dan mengikuti auto-scroll agar konsisten dengan dropdown pencarian produk.
+- Modal pratinjau Z-Report (`ShiftReportPreviewModal`) dipindahkan ke shell aplikasi agar dapat diakses dari seluruh halaman saat menutup shift.
+
+### Fixed
+
+- Pilihan printer thermal, lebar kertas, margin kiri, auto buka laci, dan pratinjau layar di Pengaturan tidak lagi ter-reset sendiri setiap 5 detik akibat polling status LAN berkala sebelum pengguna menekan Simpan.
+- Indikator status perubahan belum disimpan di Pengaturan Printer kini mendeteksi seluruh 5 parameter konfigurasi printer.
+
 ## [2.5.0] - 2026-11-29
 
 ### Changed

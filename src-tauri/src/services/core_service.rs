@@ -643,9 +643,45 @@ impl CoreService {
         })
     }
 
-    pub fn logout(&self, session_token: &str) -> AppResult<()> {
-        let _ = self.sessions.remove_session(session_token);
+    pub fn logout(
+        &self,
+        session_token: &str,
+        terminal_name: Option<&str>,
+        force: bool,
+    ) -> AppResult<()> {
         let conn = self.db.lock_conn()?;
+        if !force {
+            if let Some(target_terminal) = terminal_name.map(str::trim).filter(|t| !t.is_empty()) {
+                let session_user_id: Option<String> = conn
+                    .query_row(
+                        "SELECT user_id FROM user_sessions WHERE token = ?1 AND expires_at > ?2",
+                        params![session_token, now_unix_ts()],
+                        |r| r.get(0),
+                    )
+                    .optional()?;
+
+                if let Some(user_id) = session_user_id {
+                    let open_shift_id: Option<String> = conn
+                        .query_row(
+                            "SELECT id FROM cashier_shifts
+                             WHERE terminal_name = ?1 AND cashier_id = ?2 AND status = 'OPEN'
+                             LIMIT 1",
+                            params![target_terminal, user_id],
+                            |r| r.get(0),
+                        )
+                        .optional()?;
+
+                    if open_shift_id.is_some() {
+                        return Err(AppError::Validation(
+                            "Shift kasir Anda masih aktif di terminal ini. Tutup shift terlebih dahulu sebelum keluar."
+                                .to_string(),
+                        ));
+                    }
+                }
+            }
+        }
+
+        let _ = self.sessions.remove_session(session_token);
         let _ = conn.execute(
             "DELETE FROM user_sessions WHERE token = ?1",
             params![session_token],
@@ -6299,5 +6335,107 @@ mod tests {
             },
         );
         assert!(upsert_forbidden.is_err());
+    }
+
+    #[test]
+    fn test_logout_blocked_while_own_shift_open() {
+        let (service, admin) = create_test_service();
+
+        let cashier = service
+            .upsert_user(
+                &admin,
+                &UpsertUserRequest {
+                    id: None,
+                    username: "kasir_shift".to_string(),
+                    full_name: "Budi Kasir".to_string(),
+                    password: Some("kasir123".to_string()),
+                    pin: None,
+                    role: UserRole::CASHIER,
+                    is_active: true,
+                },
+            )
+            .unwrap();
+
+        // Login kasir dan admin
+        let cashier_session = service
+            .login(&LoginRequest {
+                username: "kasir_shift".to_string(),
+                password: "kasir123".to_string(),
+            })
+            .unwrap();
+        let admin_session = service
+            .login(&LoginRequest {
+                username: "admin".to_string(),
+                password: "password123".to_string(),
+            })
+            .unwrap();
+
+        // Kasir membuka shift di Kasir 1
+        let cashier_shift = service
+            .open_shift(
+                &cashier,
+                "Kasir 1",
+                &OpenShiftRequest {
+                    opening_float: 100_000,
+                    terminal_name: None,
+                    notes: None,
+                },
+            )
+            .unwrap();
+
+        // 1. Logout kasir di Kasir 1 WAJIB ditolak dan sesi tetap valid
+        let blocked = service.logout(&cashier_session.session_token, Some("Kasir 1"), false);
+        assert!(matches!(blocked, Err(AppError::Validation(_))));
+        assert!(service.validate_session(&cashier_session.session_token).is_ok());
+
+        // 2. Admin yang tidak membuka shift tersebut tetap diizinkan logout di Kasir 1
+        service
+            .logout(&admin_session.session_token, Some("Kasir 1"), false)
+            .unwrap();
+        assert!(service.validate_session(&admin_session.session_token).is_err());
+
+        // 3. Setelah kasir menutup shift, logout berhasil dan sesi terhapus
+        service
+            .close_shift(
+                &cashier,
+                &CloseShiftRequest {
+                    shift_id: cashier_shift.id,
+                    actual_closing_cash: 100_000,
+                    notes: Some("Tutup normal".to_string()),
+                },
+            )
+            .unwrap();
+        service
+            .logout(&cashier_session.session_token, Some("Kasir 1"), false)
+            .unwrap();
+        assert!(service.validate_session(&cashier_session.session_token).is_err());
+
+        // 4. Admin yang membuka shift sendiri di Kasir 1 juga ditolak saat logout normal,
+        // namun tetap berhasil saat force logout (sesi kedaluwarsa / restore DB)
+        let admin_session_2 = service
+            .login(&LoginRequest {
+                username: "admin".to_string(),
+                password: "password123".to_string(),
+            })
+            .unwrap();
+        service
+            .open_shift(
+                &admin,
+                "Kasir 1",
+                &OpenShiftRequest {
+                    opening_float: 50_000,
+                    terminal_name: None,
+                    notes: None,
+                },
+            )
+            .unwrap();
+        let admin_blocked = service.logout(&admin_session_2.session_token, Some("Kasir 1"), false);
+        assert!(matches!(admin_blocked, Err(AppError::Validation(_))));
+        assert!(service.validate_session(&admin_session_2.session_token).is_ok());
+
+        service
+            .logout(&admin_session_2.session_token, Some("Kasir 1"), true)
+            .unwrap();
+        assert!(service.validate_session(&admin_session_2.session_token).is_err());
     }
 }

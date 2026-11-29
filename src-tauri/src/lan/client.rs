@@ -165,11 +165,12 @@ impl RemoteHttpClient {
         Self::parse_response(resp).await
     }
 
-    pub async fn logout(&self, token: &str) -> AppResult<()> {
-        let resp = self
-            .request(Method::POST, "/api/v1/auth/logout", Some(token))
-            .send()
-            .await?;
+    pub async fn logout(&self, token: &str, force: bool) -> AppResult<()> {
+        let mut req = self.request(Method::POST, "/api/v1/auth/logout", Some(token));
+        if force {
+            req = req.query(&[("force", "true")]);
+        }
+        let resp = req.send().await?;
         let _: serde_json::Value = Self::parse_response(resp).await?;
         Ok(())
     }

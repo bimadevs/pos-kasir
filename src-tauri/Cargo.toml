@@ -1,6 +1,6 @@
 [package]
 name = "mudita-mart"
-version = "2.5.0"
+version = "2.5.1"
 description = "Mudita Mart Point of Sale"
 authors = ["BimaDev"]
 edition = "2024"

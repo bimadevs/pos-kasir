@@ -8,6 +8,7 @@ import {
   Printer,
   Sparkles,
   Store,
+  X,
 } from "lucide-react";
 import { useTerminal } from "../../context/TerminalContext";
 import { ipc } from "../../services/ipc";
@@ -17,14 +18,18 @@ import { formatDateTimeId, formatRupiah } from "../../utils/posCalculator";
 interface ShiftCloseModalProps {
   isOpen: boolean;
   activeShift: CashierShift;
+  doneButtonLabel?: string;
   onClose: () => void;
+  onDoneAfterClose?: () => void;
   onShiftClosed: (closedShift: CashierShift, report: ShiftReportData) => void;
 }
 
 export const ShiftCloseModal: React.FC<ShiftCloseModalProps> = ({
   isOpen,
   activeShift,
+  doneButtonLabel = "Selesai (Esc)",
   onClose,
+  onDoneAfterClose,
   onShiftClosed,
 }) => {
   const { openShiftReportPreview } = useTerminal();
@@ -101,8 +106,17 @@ export const ShiftCloseModal: React.FC<ShiftCloseModalProps> = ({
     }
   };
 
+  const handleDismiss = () => {
+    if (submitting) return;
+    if (closedResult && onDoneAfterClose) {
+      onDoneAfterClose();
+    } else {
+      onClose();
+    }
+  };
+
   return (
-    <ModalDialog aria-label="Tutup shift kasir" onDismiss={submitting ? undefined : onClose}>
+    <ModalDialog aria-label="Tutup shift kasir" onDismiss={submitting ? undefined : handleDismiss}>
       <div
         className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-zinc-200/90 overflow-hidden flex flex-col"
       >
@@ -123,10 +137,11 @@ export const ShiftCloseModal: React.FC<ShiftCloseModalProps> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
-            className="text-zinc-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
+            onClick={handleDismiss}
+            aria-label="Tutup dialog"
+            className="text-zinc-400 hover:text-white p-1.5 rounded-lg transition-colors cursor-pointer"
           >
-            ✕
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -208,10 +223,10 @@ export const ShiftCloseModal: React.FC<ShiftCloseModalProps> = ({
               </button>
               <button
                 type="button"
-                onClick={onClose}
-                className="py-3 px-6 bg-action hover:bg-teal-700 text-white font-extrabold text-xs rounded-xl shadow-md transition-colors cursor-pointer"
+                onClick={handleDismiss}
+                className="py-3 px-6 bg-action hover:bg-action-hover active:bg-action-pressed text-white font-extrabold text-xs rounded-xl shadow-md transition-colors cursor-pointer"
               >
-                Selesai (Esc)
+                {doneButtonLabel}
               </button>
             </div>
           </div>

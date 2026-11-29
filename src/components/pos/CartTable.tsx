@@ -31,6 +31,14 @@ export const CartTable: React.FC<CartTableProps> = ({
 }) => {
   const [qtyInput, setQtyInput] = useState<string>("1");
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
+
+  useEffect(() => {
+    if (items.length === 0) return;
+    rowRefs.current[selectedIndex]?.scrollIntoView({
+      block: "nearest",
+    });
+  }, [selectedIndex, items.length]);
 
   useEffect(() => {
     if (editingProductId) {
@@ -117,24 +125,40 @@ export const CartTable: React.FC<CartTableProps> = ({
               return (
                 <tr
                   key={product.id}
+                  ref={(el) => {
+                    rowRefs.current[idx] = el;
+                  }}
+                  aria-selected={isSelected}
                   onClick={() => onSelectRow(idx)}
                   className={`transition-colors cursor-pointer ${
                     isHighlighted
-                      ? "bg-teal-100/70 border-l-4 border-l-teal-600"
+                      ? "bg-brand-200/80 border-l-4 border-l-brand-700 ring-1 ring-inset ring-brand-400/70"
                       : isSelected
-                      ? "bg-teal-50/70 border-l-4 border-l-teal-600"
+                      ? "bg-brand-100 border-l-4 border-l-brand-700 ring-1 ring-inset ring-brand-400/60"
                       : "hover:bg-zinc-50/80 border-l-4 border-l-transparent"
                   }`}
                 >
-                  <td className="px-2 py-2 text-center font-mono text-xs font-semibold text-zinc-500">
+                  <td
+                    className={`px-2 py-2 text-center font-mono text-xs font-semibold ${
+                      isSelected || isHighlighted ? "text-brand-800" : "text-zinc-500"
+                    }`}
+                  >
                     {idx + 1}
                   </td>
 
                   <td className="px-2 py-2">
-                    <div className="font-semibold text-zinc-900 leading-snug [overflow-wrap:anywhere]">
+                    <div
+                      className={`font-semibold leading-snug [overflow-wrap:anywhere] ${
+                        isSelected || isHighlighted ? "text-brand-950 font-bold" : "text-zinc-900"
+                      }`}
+                    >
                       {product.name}
                     </div>
-                    <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-xs text-zinc-600">
+                    <div
+                      className={`mt-0.5 flex flex-wrap items-baseline gap-x-2 text-xs ${
+                        isSelected || isHighlighted ? "text-brand-800" : "text-zinc-600"
+                      }`}
+                    >
                       <span className="font-mono [overflow-wrap:anywhere]">{product.sku}</span>
                       {isSelected && product.barcode && (
                         <span className="font-mono [overflow-wrap:anywhere]">{product.barcode}</span>

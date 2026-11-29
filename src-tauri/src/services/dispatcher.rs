@@ -482,28 +482,55 @@ impl BackendDispatcher {
         Ok(session)
     }
 
-    pub async fn logout(&self) -> AppResult<()> {
+    pub async fn logout(&self, force: bool) -> AppResult<()> {
         let _operation = self.core.begin_operation()?;
         let current = self
             .active_session
             .read()
             .ok()
             .and_then(|g| g.as_ref().map(|p| p.session.clone()));
-        self.clear_local_session();
+
+        if force {
+            self.clear_local_session();
+            if let Some(sess) = current {
+                let cfg = self.get_config();
+                match cfg.terminal_mode {
+                    TerminalMode::SERVER => {
+                        let _ = self
+                            .core
+                            .logout(&sess.session_token, Some(&cfg.terminal_name), true);
+                    }
+                    TerminalMode::CLIENT => {
+                        if let Ok(client) = self.remote_client(&cfg) {
+                            let _ = client.logout(&sess.session_token, true).await;
+                        }
+                    }
+                    TerminalMode::UNCONFIGURED => {}
+                }
+            }
+            return Ok(());
+        }
+
         if let Some(sess) = current {
             let cfg = self.get_config();
             match cfg.terminal_mode {
                 TerminalMode::SERVER => {
-                    let _ = self.core.logout(&sess.session_token);
+                    self.core
+                        .logout(&sess.session_token, Some(&cfg.terminal_name), false)?;
                 }
                 TerminalMode::CLIENT => {
                     if let Ok(client) = self.remote_client(&cfg) {
-                        let _ = client.logout(&sess.session_token).await;
+                        match client.logout(&sess.session_token, false).await {
+                            Ok(()) | Err(AppError::Unauthorized(_)) => {}
+                            Err(err @ AppError::Validation(_)) => return Err(err),
+                            Err(_) => {}
+                        }
                     }
                 }
                 TerminalMode::UNCONFIGURED => {}
             }
         }
+        self.clear_local_session();
         Ok(())
     }
 
