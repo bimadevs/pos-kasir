@@ -8,6 +8,7 @@ Dokumen ini mendefinisikan struktur layar, perilaku *Barcode Scanner USB*, pemet
 
 1. **Keyboard-First & Scanner-Ready**: Di layar kasir (**POS Register**), seluruh aksi harian dapat dilakukan 100% melalui keyboard dan *Barcode Scanner*.
 2. **Kontras Tinggi & Keterbacaan Jarak Meja Kasir**: Angka `Total Tagihan`, `Tunai Diterima`, dan `Kembalian` menggunakan ukuran font ekstra besar (`32px`–`48px`, `tabular-nums` / *monospace alignment*) agar mudah terlihat oleh kasir maupun pembeli.
+   - Label, petunjuk input, dan aksi kasir nonaktif tetap terbaca dengan kontras minimal 4,5:1. Uji build pilot pada Chromium 109 untuk memastikan warna header, peredup dialog, dan teks tetap tampil pada layar 1024 × 680 dan 1366 × 768.
 3. **Umpan Balik Instan (Visual & Audio)**:
    - Scan berhasil $\rightarrow$ *highlight* hijau singkat pada baris item yang bertambah.
    - Scan gagal (barcode tidak dikenal atau **Stok = 0**) $\rightarrow$ bunyi *error beep* (Web Audio API oscillator singkat) + banner peringatan merah jelas di bagian atas keranjang.

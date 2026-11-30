@@ -174,7 +174,7 @@ Dilarang keras menggunakan warna ad-hoc acak. Seluruh elemen wajib mengacu pada 
 | **`border-dark-subtle`**| `border-charcoal/60` | `#243c31` | Batas tombol sekunder pada mode gelap (Hold, Recall, Reprint). |
 | **`ink-primary`** | `text-zinc-900` | `#0a130f` | Teks utama, judul halaman, nama barang di keranjang/tabel. |
 | **`ink-secondary`** | `text-zinc-600` | `#3d5246` | Deskripsi, label input, header tabel, metadata produk. |
-| **`ink-muted`** | `text-zinc-400` | `#647d70` | Placeholder input, barcode/SKU sekunder, shortcut keycap legend. |
+| **`ink-muted`** | `text-ink-muted` | `#52525b` | Placeholder input, barcode/SKU sekunder, shortcut keycap legend. |
 | **`ink-dark-primary`** | `text-zinc-50` / `text-white` | `#fafafa` | Teks utama pada area gelap (TopBar, Total Tagihan Kasir, Kartu Login). |
 | **`ink-dark-muted`** | `text-zinc-400` | `#98a2ad` | Label dan deskripsi pada area gelap (TopBar, panel kanan kasir). |
 
@@ -182,11 +182,11 @@ Dilarang keras menggunakan warna ad-hoc acak. Seluruh elemen wajib mengacu pada 
 
 Aplikasi kasir ini menggunakan **Satu Warna Aksi Utama Konsisten**: **Mudita Forest Green (`#16a34a` / `#15803d`)**.
 - **Base Primary**: `#15803d` (`bg-action`) — Tombol utama (Proses Pembayaran, Simpan, Tambah Produk, Login, Pilih, Lanjut Wizard).
-- **Hover Primary**: `#22c55e` (`hover:bg-teal-500` / `hover:bg-brand-500`) — Transisi lebih cerah dan hidup pada hover tombol.
+- **Hover Primary**: `#166534` (`hover:bg-action-hover`) agar teks putih tetap kontras.
 - **Active / Pressed**: `#14532d` (`active:bg-action-pressed`).
 - **Fokus keyboard**: outline hijau dengan tepi putih, diterapkan melalui `:focus-visible` pada kontrol.
 - **Soft Highlight / Selected**: `bg-teal-50` (`#f0fdf4`) dengan teks `text-teal-800` dan batas `border-teal-600` — digunakan untuk baris terpilih pada tabel keranjang belanja atau item aktif di dropdown pencarian.
-- **Admin Identity**: Avatar inisial Admin dan badge manajer menggunakan `bg-teal-600 text-white`.
+- **Admin Identity**: Avatar inisial Admin dan badge manajer menggunakan `bg-action text-white`.
 
 ### 2.3. Warna Semantik Operasional (Semantic Signals)
 
@@ -194,20 +194,20 @@ Warna semantik memiliki aturan ketat dan tidak boleh ditukar fungsi:
 
 #### A. Sinyal Sukses & Transaksi Tunai (`Emerald Signal`)
 - **Fungsi Mutlak**: Tombol Bayar Cepat Uang Pas (`F9`), Angka Uang Kembalian Positif, Transaksi Selesai, Status Stok Aman, Indikator Jaringan LAN Terhubung (*Connected*).
-- **Primary Action (Tombol Bayar Uang Pas F9)**: `bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-[0.98] text-white`.
+- **Aksi Pembayaran**: Bayar Tunai (`F8`) menggunakan `bg-action text-white`. Uang Pas (`F9`) menggunakan `bg-emerald-50 text-emerald-950`.
 - **Soft Badge / Alert**: `bg-emerald-50 text-emerald-800 border-emerald-200/80`.
-- **Nilai Kembalian / Nilai Positif**: `text-emerald-600 dark:text-emerald-400 font-mono font-extrabold`.
+- **Nilai Kembalian / Nilai Positif**: `text-emerald-800 dark:text-emerald-400 font-mono font-extrabold`.
 - **Status Dot LAN**: `bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]`.
 
 #### B. Sinyal Peringatan & Promo (`Amber Warmth`)
 - **Fungsi Mutlak**: Badge Diskon/PROMO produk, Peringatan Stok Menipis ($1 \le \text{Stok} \le 5$), Catatan Printer Thermal, Transaksi Tertahan (*Held Bills*).
-- **Primary Button (Hold Bill)**: `bg-amber-600 hover:bg-amber-500 active:bg-amber-700 active:scale-[0.98] text-white`.
+- **Aksi Peringatan**: Gunakan `bg-amber-700 hover:bg-amber-800 active:bg-amber-900 text-white`.
 - **Soft Badge**: `bg-amber-50 text-amber-800 border-amber-200/70`.
-- **Display Angka Diskon**: `text-amber-600 dark:text-amber-400 font-mono`.
+- **Display Angka Diskon**: `text-ink-warning dark:text-amber-400 font-mono`.
 
 #### C. Sinyal Bahaya, Batal, & Void (`Crimson Rose`)
 - **Fungsi Mutlak**: Otorisasi Batal/Void Transaksi (`F6`), Hapus Baris Keranjang (`Del`), Stok Habis ($0$), Indikator Jaringan LAN Terputus (*Disconnected*), Tombol Hapus Data Permanen.
-- **Primary Action (Tombol Void / Hapus)**: `bg-rose-600 hover:bg-rose-500 active:bg-rose-700 active:scale-[0.98] text-white`.
+- **Primary Action (Tombol Void / Hapus)**: `bg-rose-600 hover:bg-rose-700 active:bg-rose-800 active:scale-[0.98] text-white`.
 - **Outline Action**: `bg-white hover:bg-rose-50 active:bg-rose-100 active:scale-[0.98] border border-rose-200 text-rose-600 hover:text-rose-700`.
 - **Soft Badge**: `bg-rose-50 text-rose-800 border-rose-200/70`.
 - **Status Dot LAN Putus**: `bg-rose-500 animate-pulse shadow-[0_0_8px_rgba(244,63,94,0.6)]`.
@@ -233,6 +233,8 @@ Warna semantik memiliki aturan ketat dan tidak boleh ditukar fungsi:
 ### 3.2. Skala Hierarki Tipografi
 
 Teks biasa dan placeholder memerlukan kontras minimal 4,5:1. Nama barang, kolom input, dan aksi harian menggunakan 15–16 px. Label, kepala tabel, dan metadata ringkas menggunakan 13 px dengan kapitalisasi kalimat dan jarak huruf normal. Total dan kembalian menggunakan 32–48 px. Nominal tetap memakai digit tabular dan diratakan ke kanan di tabel.
+
+Untuk tombol berlabel yang nonaktif, gunakan `disabled:control-muted` agar label dan pintasan tetap terbaca di atas latar netral. Untuk dialog, pasangkan teks terang dengan latar header gelap yang solid. WebView2 109 harus dapat merender warna latar tersebut.
 
 | Nama Tingkat | Ukuran (CSS / Tailwind) | Font Weight | Line Height | Penggunaan Spesifik |
 | :--- | :--- | :--- | :--- | :--- |
@@ -271,7 +273,7 @@ Ketidakkonsistenan radius sudut (sebagian `rounded-lg`, sebagian `rounded-xl`, s
    - **`shadow-2xl`** (`0 25px 50px -12px rgba(0,0,0,0.25)`): Untuk jendela Modal popup dan Laci Samping (*Drawer*).
 3. **Backdrop Modal**:
    Seluruh modal dan drawer wajib menggunakan backdrop konsisten:
-   token `--dialog-backdrop` melalui `ModalDialog`.
+   warna `rgb(10 19 15 / 64%)` melalui `ModalDialog`. Deklarasikan warna langsung pada `::backdrop` agar bekerja pada WebView2 109.
 
 ---
 
@@ -285,19 +287,19 @@ Semua tombol wajib memiliki `cursor-pointer`, transisi halus (`transition-colors
 
 ```tsx
 // 1. Primary Button (Aksi Utama Sistem: Tambah Data, Simpan, Konfirmasi, Lanjut)
-const btnPrimary = "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-xs font-bold shadow-xs focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100";
+const btnPrimary = "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-xs font-bold shadow-xs focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 transition-colors cursor-pointer disabled:control-muted disabled:active:scale-100";
 
 // 2. Secondary Light Button (Batal, Kembali, Unduh Template, Reset Filter)
-const btnSecondary = "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-700 hover:text-zinc-900 border border-zinc-300 shadow-2xs text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
+const btnSecondary = "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-700 hover:text-zinc-900 border border-zinc-300 shadow-2xs text-xs font-bold transition-colors cursor-pointer disabled:control-muted";
 
 // 3. Secondary Dark Button (Tombol Operasional di Area Gelap POS: Hold, Recall, Riwayat)
-const btnSecondaryDark = "inline-flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-750 active:bg-slate-700 active:scale-[0.98] text-zinc-200 hover:text-white border border-slate-700/60 shadow-2xs text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
+const btnSecondaryDark = "inline-flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-750 active:bg-slate-700 active:scale-[0.98] text-zinc-200 hover:text-white border border-slate-700/60 shadow-2xs text-xs font-semibold transition-colors cursor-pointer disabled:control-muted";
 
 // 4. Success Action Button (Tombol Bayar Kasir F9 Uang Pas, Pembayaran Selesai)
-const btnSuccess = "inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-[0.98] text-white text-sm font-extrabold tracking-wide shadow-xs focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
+const btnSuccess = "inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-sm font-extrabold tracking-wide shadow-xs focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 transition-colors cursor-pointer disabled:control-muted";
 
 // 5. Danger / Void Button (Otorisasi Void F6, Hapus Data Permanen)
-const btnDanger = "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 active:bg-rose-700 active:scale-[0.98] text-white text-xs font-bold shadow-xs focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
+const btnDanger = "inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:bg-rose-800 active:scale-[0.98] text-white text-xs font-bold shadow-xs focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 transition-colors cursor-pointer disabled:control-muted";
 
 // 6. Danger Outline Button (Aksi Hapus Sekunder)
 const btnDangerOutline = "inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-rose-50 active:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-semibold transition-colors cursor-pointer";
@@ -501,11 +503,11 @@ Seluruh tabel (Keranjang POS, Produk, Pengguna, Laporan, Opname Stok) wajib sera
 ### 8.2. Checklist Pra-Implementasi & Verifikasi UI/UX
 
 Sebelum menganggap implementasi suatu halaman atau komponen selesai, verifikasi daftar periksa berikut:
-- [ ] Apakah warna primer konsisten mengacu pada Mudita Forest Green (`#16a34a` / `bg-teal-600`)?
-- [ ] Apakah warna sukses/pembayaran konsisten mengacu pada Emerald (`#059669`)?
+- [ ] Apakah tombol utama memakai `bg-action` dengan teks putih?
+- [ ] Apakah aksi pembayaran dan status sukses mengikuti warna pada bagian 2.3?
 - [ ] Apakah warna bahaya/void konsisten mengacu pada Rose (`#e11d48`)?
 - [ ] Apakah seluruh tombol memiliki padding, tinggi, dan radius yang seragam sesuai ukurannya?
 - [ ] Apakah seluruh input form memiliki border fokus `focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20`?
 - [ ] Apakah seluruh shortcut kasir ditampilkan dalam bentuk `<kbd className="kbd-key">` atau `<kbd className="kbd-key-dark">`?
-- [ ] Apakah backdrop seluruh modal menggunakan `bg-zinc-950/70 backdrop-blur-xs`?
+- [ ] Apakah `ModalDialog` meredupkan area kerja di belakang panel pada WebView2 109?
 - [ ] Apakah seluruh nominal uang menggunakan format `formatRupiah` dengan class `font-mono tabular-nums`?

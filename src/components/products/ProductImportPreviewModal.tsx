@@ -95,7 +95,7 @@ export const ProductImportPreviewModal: React.FC<
           {/* Produk Baru */}
           <div className="p-3 bg-white rounded-xl border border-zinc-200/90 shadow-2xs">
             <span className="text-xs font-semibold text-zinc-500">Produk Baru Ditambahkan</span>
-            <div className="flex items-center gap-1.5 mt-1 text-emerald-600">
+            <div className="flex items-center gap-1.5 mt-1 text-emerald-800">
               <PlusCircle className="w-4 h-4" />
               <span className="text-lg font-extrabold font-mono">{summary.newCount} Produk</span>
             </div>
@@ -183,7 +183,7 @@ export const ProductImportPreviewModal: React.FC<
               onClick={() => setFilterTab("UPDATE")}
               className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
                 filterTab === "UPDATE"
-                  ? "bg-amber-600 text-white shadow-xs"
+                  ? "bg-amber-700 text-white shadow-xs"
                   : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
               }`}
             >
@@ -237,7 +237,7 @@ export const ProductImportPreviewModal: React.FC<
             <tbody className="divide-y divide-zinc-200">
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-8 text-center text-zinc-400">
+                  <td colSpan={11} className="py-8 text-center text-ink-muted">
                     Tidak ada baris data yang cocok dengan kriteria filter.
                   </td>
                 </tr>
@@ -253,7 +253,7 @@ export const ProductImportPreviewModal: React.FC<
                           : "bg-amber-50/30 hover:bg-amber-100/40"
                     }`}
                   >
-                    <td className="px-3 py-2 text-center font-mono text-zinc-400">
+                    <td className="px-3 py-2 text-center font-mono text-ink-muted">
                       #{row.rowNumber}
                     </td>
                     <td className="px-3 py-2 text-center">
@@ -282,7 +282,7 @@ export const ProductImportPreviewModal: React.FC<
                         {row.data.name || <span className="text-rose-500 italic">(Kosong)</span>}
                       </div>
                       {!row.isValid && (
-                        <div className="mt-1 text-xs font-semibold text-rose-600 flex flex-col gap-0.5">
+                        <div className="mt-1 text-xs font-semibold text-rose-800 flex flex-col gap-0.5">
                           {row.errors.map((err, i) => (
                             <span key={i}>&bull; {err}</span>
                           ))}
@@ -355,7 +355,7 @@ export const ProductImportPreviewModal: React.FC<
               type="button"
               onClick={onCancel}
               disabled={isSaving}
-              className="px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-200 rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-200 rounded-xl transition-colors disabled:control-muted cursor-pointer"
             >
               Batal / Pilih File Lain
             </button>
@@ -363,11 +363,7 @@ export const ProductImportPreviewModal: React.FC<
               type="button"
               onClick={handleSave}
               disabled={!summary.isValid || isSaving || summary.totalRows === 0}
-              className={`flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-xl transition-colors shadow-md ${
-                summary.isValid && !isSaving && summary.totalRows > 0
-                  ? "bg-emerald-600 hover:bg-action-hover text-white hover:shadow-emerald-600/20 active:scale-98 cursor-pointer"
-                  : "bg-zinc-200 text-zinc-400 cursor-not-allowed shadow-none"
-              }`}
+              className="flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-xl transition-colors shadow-md bg-action hover:bg-action-hover text-white hover:shadow-emerald-600/20 active:scale-98 cursor-pointer disabled:control-muted"
             >
               {isSaving ? (
                 <>

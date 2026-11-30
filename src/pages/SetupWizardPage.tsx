@@ -434,7 +434,7 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-6 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] disabled:opacity-50 text-white font-extrabold text-sm shadow-sm cursor-pointer transition-colors disabled:cursor-not-allowed disabled:active:scale-100"
+                className="px-6 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] disabled:control-muted text-white font-extrabold text-sm shadow-sm cursor-pointer transition-colors disabled:active:scale-100"
               >
                 {submitting
                   ? "Menginisialisasi Database & Server LAN..."
@@ -559,7 +559,7 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
                 type="button"
                 disabled={testingConn}
                 onClick={handleTestClientConnection}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 active:bg-zinc-300 active:scale-[0.98] text-zinc-700 hover:text-zinc-900 border border-zinc-300 font-semibold text-xs cursor-pointer transition-colors disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 active:bg-zinc-300 active:scale-[0.98] text-zinc-700 hover:text-zinc-900 border border-zinc-300 font-semibold text-xs cursor-pointer transition-colors disabled:control-muted"
               >
                 <Wifi className="w-4 h-4 text-emerald-600" />
                 {testingConn ? "Menguji Koneksi..." : "Uji Koneksi LAN"}
@@ -568,7 +568,7 @@ export const SetupWizardPage: React.FC<SetupWizardPageProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-6 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] disabled:opacity-50 text-white font-extrabold text-sm shadow-sm cursor-pointer transition-colors disabled:cursor-not-allowed disabled:active:scale-100"
+                className="px-6 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] disabled:control-muted text-white font-extrabold text-sm shadow-sm cursor-pointer transition-colors disabled:active:scale-100"
               >
                 {submitting
                   ? "Menyimpan Konfigurasi..."

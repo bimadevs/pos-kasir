@@ -679,7 +679,7 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
           disabled={submittingSale}
           ref={retryPaymentButton}
           onClick={() => void executeCheckout(pendingPayment.request.cash_received)}
-          className="mt-4 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-emerald-500"
+          className="mt-4 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:control-muted focus-visible:ring-2 focus-visible:ring-emerald-500"
         >
           Periksa ulang pembayaran
         </button>
@@ -966,7 +966,7 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setShiftOpenModalOpen(true)}
-                  className="py-1 px-2.5 bg-action hover:bg-teal-700 text-white font-bold text-xs rounded-lg transition-colors cursor-pointer shadow-2xs"
+                  className="py-1 px-2.5 bg-action hover:bg-action-hover text-white font-bold text-xs rounded-lg transition-colors cursor-pointer shadow-2xs"
                 >
                   Buka shift
                 </button>
@@ -981,7 +981,7 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
               type="button"
               onClick={handleOpenHoldModal}
               disabled={cart.length === 0}
-              className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-zinc-50 hover:bg-zinc-100 active:bg-zinc-200 active:scale-[0.98] disabled:opacity-40 border border-zinc-200 text-left text-xs font-semibold text-zinc-700 hover:text-zinc-900 transition-colors cursor-pointer shadow-2xs"
+              className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-zinc-50 hover:bg-zinc-100 active:bg-zinc-200 active:scale-[0.98] disabled:control-muted border border-zinc-200 text-left text-xs font-semibold text-zinc-700 hover:text-zinc-900 transition-colors cursor-pointer shadow-2xs"
             >
               <span className="flex items-center gap-1.5">
                 <PauseCircle className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
@@ -1048,7 +1048,7 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
               type="button"
               disabled={!activeShift}
               onClick={() => void handlePrintXReport()}
-              className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-zinc-50 hover:bg-zinc-100 active:bg-zinc-200 active:scale-[0.98] disabled:opacity-40 border border-zinc-200 text-left text-xs font-semibold text-zinc-700 hover:text-zinc-900 transition-colors cursor-pointer shadow-2xs"
+              className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-zinc-50 hover:bg-zinc-100 active:bg-zinc-200 active:scale-[0.98] disabled:control-muted border border-zinc-200 text-left text-xs font-semibold text-zinc-700 hover:text-zinc-900 transition-colors cursor-pointer shadow-2xs"
             >
               <span className="flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
@@ -1076,10 +1076,10 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
               type="button"
               disabled={cart.length === 0 || submittingSale || scanning}
               onClick={openPayment}
-              className="flex min-h-12 w-full items-center justify-between gap-2 rounded-lg bg-action px-3 text-base font-semibold text-white hover:bg-action-hover disabled:bg-zinc-100 disabled:text-zinc-600 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              className="flex min-h-12 w-full items-center justify-between gap-2 rounded-lg bg-action px-3 text-base font-semibold text-white hover:bg-action-hover disabled:control-muted transition-colors cursor-pointer"
             >
               <span className="flex items-center gap-2.5">
-                <Banknote className="w-5 h-5 text-emerald-100" />
+                <Banknote className="w-5 h-5" />
                 Bayar tunai
               </span>
               <kbd className="kbd-key-dark">F8</kbd>
@@ -1089,7 +1089,7 @@ export const PosRegisterPage: React.FC<PosRegisterPageProps> = ({
               type="button"
               disabled={cart.length === 0 || submittingSale || scanning}
               onClick={openPayment}
-              className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-950 hover:bg-emerald-100 disabled:bg-zinc-100 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-sm font-semibold text-emerald-950 hover:bg-emerald-100 disabled:control-muted transition-colors cursor-pointer"
             >
               <span className="flex items-center gap-2">
                 <Zap className="w-4 h-4 text-amber-900" />

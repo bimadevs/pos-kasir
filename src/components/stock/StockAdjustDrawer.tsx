@@ -361,7 +361,7 @@ export const StockAdjustDrawer: React.FC<StockAdjustDrawerProps> = ({
                   disabled={currentNumeric <= minAllowed}
                   onClick={() => handleStep(-1)}
                   aria-label="Kurangi 1"
-                  className="w-12 h-12 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 text-zinc-800 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                  className="w-12 h-12 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 text-zinc-800 flex items-center justify-center transition-colors cursor-pointer disabled:control-muted shrink-0"
                 >
                   <Minus className="w-4 h-4" />
                 </button>
@@ -590,14 +590,14 @@ export const StockAdjustDrawer: React.FC<StockAdjustDrawerProps> = ({
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="h-11 px-4 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-xs font-bold text-zinc-700 cursor-pointer transition-colors disabled:opacity-50"
+              className="h-11 px-4 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-xs font-bold text-zinc-700 cursor-pointer transition-colors disabled:control-muted"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={!canSubmit}
-              className={`flex-1 h-11 px-5 rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer active:scale-[0.98] disabled:bg-zinc-200 disabled:text-zinc-500 disabled:shadow-none disabled:cursor-not-allowed disabled:active:scale-100 ${
+              className={`flex-1 h-11 px-5 rounded-xl text-sm font-bold shadow-xs transition-colors cursor-pointer active:scale-[0.98] disabled:control-muted disabled:active:scale-100 ${
                 isNegativeAction
                   ? "bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white"
                   : "bg-action hover:bg-action-hover active:bg-action-pressed text-white"

@@ -586,7 +586,7 @@ export const UsersPage: React.FC = () => {
                             setRoleFilter("ALL");
                             setStatusFilter("ALL");
                           }}
-                          className="mt-2 text-xs font-bold text-teal-600 hover:text-teal-800 cursor-pointer"
+                          className="mt-2 text-xs font-bold text-teal-800 hover:text-teal-900 cursor-pointer"
                         >
                           Reset Pencarian &amp; Filter
                         </button>
@@ -798,7 +798,7 @@ export const UsersPage: React.FC = () => {
                     <p className="text-xs text-rose-800 mt-1 font-semibold leading-relaxed">
                       {modalError}
                     </p>
-                    <p className="text-xs text-rose-600 mt-1">
+                    <p className="text-xs text-rose-800 mt-1">
                       Silakan periksa kembali data isian di bawah ini dan coba lagi.
                     </p>
                   </div>
@@ -1066,7 +1066,7 @@ export const UsersPage: React.FC = () => {
                         if (modalError) setModalError(null);
                       }}
                       placeholder="123456"
-                      className="w-full pl-3.5 pr-10 py-2 font-mono tracking-widest text-center text-sm font-bold border border-amber-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 text-zinc-900 bg-white transition-colors placeholder:text-zinc-300"
+                      className="w-full pl-3.5 pr-10 py-2 font-mono tracking-widest text-center text-sm font-bold border border-amber-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 text-zinc-900 bg-white transition-colors"
                     />
                     <button
                       type="button"
@@ -1125,14 +1125,14 @@ export const UsersPage: React.FC = () => {
                     setModalError(null);
                   }}
                   disabled={saving}
-                  className="px-4 py-2.5 rounded-xl border border-zinc-300 font-bold text-zinc-700 hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] transition-colors cursor-pointer text-xs shadow-2xs disabled:opacity-50"
+                  className="px-4 py-2.5 rounded-xl border border-zinc-300 font-bold text-zinc-700 hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] transition-colors cursor-pointer text-xs shadow-2xs disabled:control-muted"
                 >
                   Batal (Esc)
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white font-bold transition-colors cursor-pointer shadow-xs disabled:bg-zinc-300 disabled:cursor-not-allowed text-xs"
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white font-bold transition-colors cursor-pointer shadow-xs disabled:control-muted text-xs"
                 >
                   {saving ? (
                     <>

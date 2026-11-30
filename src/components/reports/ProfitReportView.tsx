@@ -291,7 +291,7 @@ export const ProfitReportView: React.FC = () => {
             type="button"
             onClick={() => setShowThermalModal(true)}
             disabled={!report || loading}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:scale-[0.98] text-zinc-700 text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:scale-[0.98] text-zinc-700 text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:control-muted"
             title="Pratinjau cetak ringkasan laba kotor thermal"
           >
             <Receipt className="w-4 h-4 text-zinc-500" />
@@ -301,7 +301,7 @@ export const ProfitReportView: React.FC = () => {
             type="button"
             onClick={handlePrintA4}
             disabled={!report || loading}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:scale-[0.98] text-zinc-700 text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:scale-[0.98] text-zinc-700 text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:control-muted"
             title="Cetak format kertas A4 atau simpan ke PDF"
           >
             <Printer className="w-4 h-4 text-zinc-500" />
@@ -311,7 +311,7 @@ export const ProfitReportView: React.FC = () => {
             type="button"
             onClick={() => void handleExportExcel()}
             disabled={!report || loading}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 hover:bg-action-hover active:bg-teal-700 active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:control-muted"
             title="Ekspor laporan laba kotor ke format Excel (.xlsx)"
           >
             <Download className="w-4 h-4" />
@@ -413,7 +413,7 @@ export const ProfitReportView: React.FC = () => {
                 <tbody className="divide-y divide-zinc-100">
                   {report.category_profits.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="py-8 text-center text-zinc-400">
+                      <td colSpan={4} className="py-8 text-center text-ink-muted">
                         Belum ada data transaksi pada kategori manapun.
                       </td>
                     </tr>
@@ -450,7 +450,7 @@ export const ProfitReportView: React.FC = () => {
                 <TrendingUp className="w-4 h-4 text-emerald-600" />
                 50 Produk Paling Menguntungkan
               </span>
-              <span className="text-xs text-zinc-400 font-normal">
+              <span className="text-xs text-ink-muted font-normal">
                 Diurutkan berdasarkan Laba Kotor tertinggi
               </span>
             </div>
@@ -468,7 +468,7 @@ export const ProfitReportView: React.FC = () => {
                 <tbody className="divide-y divide-zinc-100">
                   {report.product_profits.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-zinc-400">
+                      <td colSpan={5} className="py-8 text-center text-ink-muted">
                         Belum ada data penjualan produk.
                       </td>
                     </tr>
@@ -482,7 +482,7 @@ export const ProfitReportView: React.FC = () => {
                           <div className="font-bold text-zinc-900 truncate max-w-[200px]">
                             {idx + 1}. {p.product_name}
                           </div>
-                          <div className="font-mono text-xs text-zinc-400">
+                          <div className="font-mono text-xs text-ink-muted">
                             SKU: {p.sku}
                           </div>
                         </td>

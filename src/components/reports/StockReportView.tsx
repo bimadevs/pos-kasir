@@ -249,7 +249,7 @@ export const StockReportView: React.FC = () => {
             type="button"
             onClick={() => setShowThermalModal(true)}
             disabled={!report || loading}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:scale-[0.98] text-zinc-700 text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:scale-[0.98] text-zinc-700 text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:control-muted"
             title="Pratinjau cetak ringkasan inventaris thermal"
           >
             <Receipt className="w-4 h-4 text-zinc-500" />
@@ -259,7 +259,7 @@ export const StockReportView: React.FC = () => {
             type="button"
             onClick={handlePrintA4}
             disabled={!report || loading}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:scale-[0.98] text-zinc-700 text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:scale-[0.98] text-zinc-700 text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:control-muted"
             title="Cetak format kertas A4 atau simpan ke PDF"
           >
             <Printer className="w-4 h-4 text-zinc-500" />
@@ -269,7 +269,7 @@ export const StockReportView: React.FC = () => {
             type="button"
             onClick={() => void handleExportExcel()}
             disabled={!report || loading}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 hover:bg-action-hover active:bg-teal-700 active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:control-muted"
             title="Ekspor laporan stok & valuasi ke format Excel (.xlsx)"
           >
             <Download className="w-4 h-4" />
@@ -408,7 +408,7 @@ export const StockReportView: React.FC = () => {
       <div className="bg-white rounded-2xl border border-zinc-200 shadow-2xs overflow-hidden">
         <div className="px-5 py-4 border-b border-zinc-200 font-bold text-sm text-zinc-900 flex items-center justify-between">
           <span>Daftar Nilai Stok Produk ({report?.items.length || 0})</span>
-          <span className="text-xs text-zinc-400 font-normal">
+          <span className="text-xs text-ink-muted font-normal">
             Valuasi HPP &times; Fisik Stok
           </span>
         </div>
@@ -455,7 +455,7 @@ export const StockReportView: React.FC = () => {
                       <div className="font-bold text-zinc-900">
                         {it.product_name}
                       </div>
-                      <div className="font-mono text-xs text-zinc-400">
+                      <div className="font-mono text-xs text-ink-muted">
                         SKU: {it.sku} • {it.category_name}
                         {it.barcode ? ` • ${it.barcode}` : ""}
                       </div>

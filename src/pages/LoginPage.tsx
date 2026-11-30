@@ -143,7 +143,7 @@ export const LoginPage: React.FC<{ onRepairLan?: () => void }> = ({ onRepairLan 
             <button
               type="submit"
               disabled={submitting || (!isServer && !lanConnected)}
-              className="w-full mt-2 h-11 px-4 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] disabled:opacity-50 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors disabled:cursor-not-allowed disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30"
+              className="w-full mt-2 h-11 px-4 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] disabled:control-muted text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors disabled:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/30"
             >
               <LogIn className="w-4 h-4" />
               {submitting ? "Memverifikasi Kredensial..." : "Masuk"}

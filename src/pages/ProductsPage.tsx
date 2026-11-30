@@ -554,7 +554,7 @@ export const ProductsPage: React.FC = () => {
           onClick={() => setStockFilter("LOW")}
           className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
             stockFilter === "LOW"
-              ? "bg-amber-600 text-white border-amber-600 shadow-sm"
+              ? "bg-amber-700 text-white border-amber-700 shadow-sm"
               : "bg-white text-zinc-800 border-zinc-200/90 hover:border-zinc-300 shadow-2xs"
           }`}
         >
@@ -1116,7 +1116,7 @@ export const ProductsPage: React.FC = () => {
                         disabled={!canManageProductPrices}
                         value={formSellingPrice}
                         onChange={(e) => setFormSellingPrice(e.target.value)}
-                        className="w-full px-3 py-2 font-mono font-bold border border-zinc-300 rounded-xl disabled:bg-zinc-100 disabled:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
+                        className="w-full px-3 py-2 font-mono font-bold border border-zinc-300 rounded-xl disabled:control-muted focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
                       />
                     </div>
                   </div>
@@ -1139,7 +1139,7 @@ export const ProductsPage: React.FC = () => {
                         onChange={(e) =>
                           setFormDiscountType(e.target.value as DiscountType)
                         }
-                        className="w-full px-3 py-2 border border-zinc-300 rounded-xl bg-white disabled:bg-zinc-100 disabled:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
+                        className="w-full px-3 py-2 border border-zinc-300 rounded-xl bg-white disabled:control-muted focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
                       >
                         <option value="NONE">Tanpa Diskon (NONE)</option>
                         <option value="NOMINAL">
@@ -1163,7 +1163,7 @@ export const ProductsPage: React.FC = () => {
                           formDiscountType === "NONE" ? "0" : formDiscountValue
                         }
                         onChange={(e) => setFormDiscountValue(e.target.value)}
-                        className="w-full px-3 py-2 font-mono font-bold border border-zinc-300 rounded-xl disabled:bg-zinc-100 disabled:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
+                        className="w-full px-3 py-2 font-mono font-bold border border-zinc-300 rounded-xl disabled:control-muted focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-colors"
                       />
                     </div>
                   </div>
@@ -1239,14 +1239,14 @@ export const ProductsPage: React.FC = () => {
                     setModalError(null);
                   }}
                   disabled={saving}
-                  className="px-4 py-2.5 rounded-xl border border-zinc-300 font-bold text-zinc-700 hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] transition-colors cursor-pointer text-xs shadow-2xs disabled:opacity-50"
+                  className="px-4 py-2.5 rounded-xl border border-zinc-300 font-bold text-zinc-700 hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] transition-colors cursor-pointer text-xs shadow-2xs disabled:control-muted"
                 >
                   Batal (Esc)
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-5 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white font-bold transition-colors cursor-pointer shadow-xs disabled:bg-zinc-300 disabled:cursor-not-allowed text-xs"
+                  className="px-5 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white font-bold transition-colors cursor-pointer shadow-xs disabled:control-muted text-xs"
                 >
                   {saving ? "Menyimpan..." : "Simpan Produk"}
                 </button>

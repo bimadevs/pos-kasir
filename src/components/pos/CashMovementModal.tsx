@@ -117,7 +117,7 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
         className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-zinc-200/90 overflow-hidden flex flex-col"
       >
         {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-teal-700 via-teal-800 to-emerald-900 text-white flex items-center justify-between">
+        <div className="px-6 py-4 bg-brand-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center shadow-inner">
               <Banknote className="w-5 h-5 text-teal-200" />
@@ -126,7 +126,7 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
               <h2 className="text-base font-extrabold tracking-tight">
                 Mutasi Kas Laci (F7)
               </h2>
-              <p className="text-xs text-teal-200/90">
+              <p className="text-xs text-teal-100">
                 Pencatatan kas masuk / kas keluar kasir
               </p>
             </div>
@@ -134,7 +134,7 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="text-white/70 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
+            className="text-teal-100 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
           >
             ✕
           </button>
@@ -159,7 +159,7 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
               }}
               className={`py-2 px-3 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 movementType === "CASH_IN"
-                  ? "bg-emerald-600 text-white shadow-xs"
+                  ? "bg-action text-white shadow-xs"
                   : "text-zinc-600 hover:text-zinc-900"
               }`}
             >
@@ -194,7 +194,7 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
               </span>
             </div>
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400 font-bold text-sm">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-ink-muted font-bold text-sm">
                 Rp
               </div>
               <input
@@ -244,7 +244,7 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Contoh: Beli kantong kresek ukuran 15"
-              className="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-300 rounded-xl text-xs text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-transparent transition-colors"
+              className="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-300 rounded-xl text-sm text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-transparent transition-colors"
             />
           </div>
 
@@ -259,9 +259,9 @@ export const CashMovementModal: React.FC<CashMovementModalProps> = ({
             <button
               type="submit"
               disabled={submitting}
-              className={`flex-1 py-2.5 px-4 text-white font-extrabold text-xs rounded-xl shadow-md transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 ${
+              className={`flex-1 py-2.5 px-4 text-white font-extrabold text-xs rounded-xl shadow-md transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:control-muted ${
                 movementType === "CASH_IN"
-                  ? "bg-emerald-600 hover:bg-emerald-700"
+                  ? "bg-action hover:bg-action-hover"
                   : "bg-rose-600 hover:bg-rose-700"
               }`}
             >

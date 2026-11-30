@@ -83,7 +83,7 @@ export const ShiftHistoryView: React.FC = () => {
       {error && (
         <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 font-semibold flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-600" />
+            <AlertCircle className="w-4 h-4 text-rose-800" />
             <span>{error}</span>
           </div>
           <button
@@ -126,9 +126,9 @@ export const ShiftHistoryView: React.FC = () => {
           <div
             className={`text-xl font-extrabold font-mono mt-1 ${
               totalDiscrepancy < 0
-                ? "text-rose-600"
+                ? "text-rose-800"
                 : totalDiscrepancy > 0
-                ? "text-emerald-600"
+                ? "text-emerald-800"
                 : "text-zinc-800"
             }`}
           >
@@ -218,13 +218,13 @@ export const ShiftHistoryView: React.FC = () => {
             <tbody className="divide-y divide-zinc-100">
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-zinc-400">
+                  <td colSpan={10} className="py-12 text-center text-ink-muted">
                     Memuat daftar riwayat shift...
                   </td>
                 </tr>
               ) : filteredShifts.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-zinc-400">
+                  <td colSpan={10} className="py-12 text-center text-ink-muted">
                     Tidak ada sesi shift yang sesuai dengan filter.
                   </td>
                 </tr>
@@ -255,7 +255,7 @@ export const ShiftHistoryView: React.FC = () => {
                         <div className="font-bold text-zinc-900">
                           {shift.cashier_name_snapshot}
                         </div>
-                        <div className="text-xs text-zinc-400 font-mono">
+                        <div className="text-xs text-ink-muted font-mono">
                           {shift.terminal_name}
                         </div>
                       </td>
@@ -281,7 +281,7 @@ export const ShiftHistoryView: React.FC = () => {
                         <div className="text-emerald-700">
                           +{formatRupiah(shift.cash_in_total)}
                         </div>
-                        <div className="text-rose-600">
+                        <div className="text-rose-800">
                           -{formatRupiah(shift.cash_out_total)}
                         </div>
                       </td>
@@ -305,9 +305,9 @@ export const ShiftHistoryView: React.FC = () => {
                           <span
                             className={
                               discrepancy < 0
-                                ? "text-rose-600"
+                                ? "text-rose-800"
                                 : discrepancy > 0
-                                ? "text-emerald-600"
+                                ? "text-emerald-800"
                                 : "text-zinc-600"
                             }
                           >
@@ -316,7 +316,7 @@ export const ShiftHistoryView: React.FC = () => {
                               : formatRupiah(discrepancy)}
                           </span>
                         ) : (
-                          <span className="text-zinc-400">-</span>
+                          <span className="text-ink-muted">-</span>
                         )}
                       </td>
                       <td className="py-2.5 px-3.5 text-center">
@@ -324,7 +324,7 @@ export const ShiftHistoryView: React.FC = () => {
                           type="button"
                           disabled={printingId === shift.id}
                           onClick={() => void handlePreviewReport(shift)}
-                          className="px-2.5 py-1 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold text-xs inline-flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                          className="px-2.5 py-1 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-800 font-bold text-xs inline-flex items-center gap-1 cursor-pointer transition-colors disabled:control-muted"
                           title={
                             isOpen
                               ? "Pratinjau / Cetak Laporan X"

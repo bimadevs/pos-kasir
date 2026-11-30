@@ -192,7 +192,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             <button
               type="submit"
               disabled={!isSufficient || submitting}
-              className="px-6 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] disabled:bg-zinc-200 disabled:text-zinc-400 text-white text-xs font-extrabold tracking-wide shadow-xs transition-colors cursor-pointer disabled:cursor-not-allowed disabled:active:scale-100"
+              className="px-6 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] disabled:control-muted text-white text-xs font-extrabold tracking-wide shadow-xs transition-colors cursor-pointer disabled:active:scale-100"
             >
               {submitting ? "Memproses..." : "Bayar & cetak struk"}
               {!submitting && <kbd className="kbd-key ml-2">Enter</kbd>}

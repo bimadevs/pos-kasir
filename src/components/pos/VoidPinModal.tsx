@@ -143,7 +143,7 @@ export const VoidPinModal: React.FC<VoidPinModalProps> = ({
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 active:bg-rose-700 active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+              className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:bg-rose-800 active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:control-muted disabled:active:scale-100"
             >
               {submitting ? "Memverifikasi..." : "Konfirmasi pembatalan"}
             </button>

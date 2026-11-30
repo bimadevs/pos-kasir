@@ -116,7 +116,7 @@ export const TodaySalesDrawer: React.FC<TodaySalesDrawerProps> = ({
                     <div className="text-right">
                       <div
                         className={`font-mono font-extrabold text-base tabular-nums ${
-                          isVoided ? "line-through text-zinc-400" : "text-zinc-900"
+                          isVoided ? "line-through text-ink-muted" : "text-zinc-900"
                         }`}
                       >
                         {formatRupiah(sale.total_amount)}

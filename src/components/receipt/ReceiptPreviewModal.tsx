@@ -189,7 +189,7 @@ export const ReceiptPreviewModal: React.FC = () => {
                 data-dialog-focus={printError ? "" : undefined}
                 onClick={() => void handlePrintAgain()}
                 disabled={printing}
-                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-800 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer shadow-2xs"
+                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-800 text-xs font-bold transition-colors disabled:control-muted cursor-pointer shadow-2xs"
               >
                 <Printer className="w-4 h-4" />
                 {printing ? "Mencetak..." : "Cetak ulang struk (F10)"}

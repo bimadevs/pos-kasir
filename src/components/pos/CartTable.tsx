@@ -82,7 +82,7 @@ export const CartTable: React.FC<CartTableProps> = ({
         <h3 className="text-base font-extrabold text-zinc-900 mb-1 tracking-tight">
           Keranjang kosong
         </h3>
-        <p className="text-xs text-zinc-500 max-w-sm leading-relaxed">
+        <p className="text-sm text-ink-muted max-w-sm leading-relaxed">
           Pindai barcode dengan pemindai USB atau tekan{" "}
           <kbd className="kbd-key">F1</kbd> untuk mencari barang.
         </p>

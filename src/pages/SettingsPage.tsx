@@ -564,7 +564,7 @@ export const SettingsPage: React.FC = () => {
                   onClick={() => void refreshPrinterList(true)}
                   disabled={refreshingPrinters}
                   title="Perbarui daftar printer dan status dari Windows"
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors cursor-pointer disabled:control-muted"
                 >
                   <RefreshCw
                     className={`w-3 h-3 ${refreshingPrinters ? "animate-spin" : ""}`}
@@ -645,7 +645,7 @@ export const SettingsPage: React.FC = () => {
                   onClick={() => setPaperWidth(58)}
                   className={`py-2.5 px-3 rounded-xl border font-bold text-xs transition-colors cursor-pointer ${
                     paperWidth === 58
-                      ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                      ? "bg-action text-white border-action shadow-xs"
                       : "bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100"
                   }`}
                 >
@@ -656,7 +656,7 @@ export const SettingsPage: React.FC = () => {
                   onClick={() => setPaperWidth(80)}
                   className={`py-2.5 px-3 rounded-xl border font-bold text-xs transition-colors cursor-pointer ${
                     paperWidth === 80
-                      ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                      ? "bg-action text-white border-action shadow-xs"
                       : "bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100"
                   }`}
                 >
@@ -671,7 +671,7 @@ export const SettingsPage: React.FC = () => {
                 <label className="block font-bold text-zinc-600 text-xs">
                   Offset Margin Kiri (Presisi Tengah)
                 </label>
-                <span className="text-xs font-semibold text-teal-600 bg-teal-50 px-2.5 py-0.5 rounded-md border border-teal-200">
+                <span className="text-xs font-semibold text-teal-800 bg-teal-50 px-2.5 py-0.5 rounded-md border border-teal-200">
                   {leftMarginChars === 0
                     ? "0 Spasi (Bawaan Printer)"
                     : `+${leftMarginChars} Spasi (~${(leftMarginChars * 1.5).toFixed(1)} mm)`}
@@ -688,7 +688,7 @@ export const SettingsPage: React.FC = () => {
                     onClick={() => setLeftMarginChars(spaces)}
                     className={`py-2 px-1 rounded-lg border font-mono font-bold text-xs transition-colors cursor-pointer text-center ${
                       leftMarginChars === spaces
-                        ? "bg-teal-600 text-white border-teal-600 shadow-xs"
+                        ? "bg-action text-white border-action shadow-xs"
                         : "bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100"
                     }`}
                   >
@@ -984,7 +984,7 @@ export const SettingsPage: React.FC = () => {
                   type="button"
                   onClick={handleBackupDatabase}
                   disabled={databaseAction !== null}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-action disabled:opacity-50 hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white font-bold transition-colors cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-action disabled:control-muted hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white font-bold transition-colors cursor-pointer shadow-xs"
                 >
                   <HardDriveDownload aria-hidden="true" className="w-4 h-4" />
                   {databaseAction === "backup" ? "Memproses cadangan…" : "Buat cadangan"}
@@ -1002,7 +1002,7 @@ export const SettingsPage: React.FC = () => {
                   type="button"
                   onClick={handlePreviewBackup}
                   disabled={databaseAction !== null}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 disabled:opacity-50 hover:bg-amber-500 active:bg-amber-700 active:scale-[0.98] text-white font-bold transition-colors cursor-pointer shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-700 disabled:control-muted hover:bg-amber-800 active:bg-amber-900 active:scale-[0.98] text-white font-bold transition-colors cursor-pointer shadow-xs"
                 >
                   <HardDriveUpload aria-hidden="true" className="w-4 h-4" />
                   {databaseAction === "preview" ? "Memeriksa cadangan…" : "Pilih file cadangan"}
@@ -1017,7 +1017,7 @@ export const SettingsPage: React.FC = () => {
                     </dl>
                     <p>Data yang lebih baru akan terganti. Operasi terminal berhenti selama pemulihan. Semua pengguna perlu masuk kembali.</p>
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" disabled={databaseAction !== null} onClick={handleRestoreDatabase} className="rounded-lg bg-rose-800 px-3 py-2 font-bold text-white disabled:opacity-50">
+                      <button type="button" disabled={databaseAction !== null} onClick={handleRestoreDatabase} className="rounded-lg bg-rose-800 px-3 py-2 font-bold text-white disabled:control-muted">
                         {databaseAction === "restore" ? "Memulihkan…" : "Konfirmasi dan pulihkan"}
                       </button>
                       <button type="button" disabled={databaseAction !== null} onClick={() => setRestorePreview(null)} className="rounded-lg border border-amber-700 px-3 py-2 font-semibold">Batal</button>

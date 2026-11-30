@@ -204,7 +204,7 @@ export const ReportThermalModal: React.FC<ReportThermalModalProps> = ({
               type="button"
               onClick={() => void handleThermalPrint()}
               disabled={printing}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-action-hover active:bg-teal-700 text-white text-xs font-bold cursor-pointer transition-colors shadow-xs disabled:opacity-50"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed text-white text-xs font-bold cursor-pointer transition-colors shadow-xs disabled:control-muted"
             >
               <Printer className="w-4 h-4" />
               {printing ? "Mengirim ke Printer..." : "Cetak ke Printer Thermal"}

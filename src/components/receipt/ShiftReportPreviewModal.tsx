@@ -151,7 +151,7 @@ export const ShiftReportPreviewModal: React.FC<ShiftReportPreviewModalProps> = (
         className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-zinc-200/90 overflow-hidden flex flex-col max-h-[90vh]"
       >
         {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-zinc-800 via-zinc-900 to-black text-white flex items-center justify-between">
+        <div className="px-6 py-4 bg-zinc-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center shadow-inner">
               <FileText className="w-5 h-5 text-zinc-300" />
@@ -160,7 +160,7 @@ export const ShiftReportPreviewModal: React.FC<ShiftReportPreviewModalProps> = (
               <h2 className="text-base font-extrabold tracking-tight">
                 Pratinjau Struk {isZ ? "Laporan Z (Tutup Shift)" : "Laporan X (Audit Sementara)"}
               </h2>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-zinc-200">
                 Format ESC/POS 58mm/80mm Thermal Printer
               </p>
             </div>
@@ -168,7 +168,7 @@ export const ShiftReportPreviewModal: React.FC<ShiftReportPreviewModalProps> = (
           <button
             type="button"
             onClick={onClose}
-            className="text-zinc-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
+            className="text-zinc-200 hover:text-white p-1 rounded-lg transition-colors cursor-pointer"
           >
             ✕
           </button>
@@ -182,7 +182,7 @@ export const ShiftReportPreviewModal: React.FC<ShiftReportPreviewModalProps> = (
               Printer: <strong>{printerName}</strong>
             </span>
           </span>
-          <span className="font-mono text-xs text-zinc-500">
+          <span className="font-mono text-xs text-ink-muted">
             {paperWidth}mm • {cols} Kolom
             {leftMarginChars > 0 ? ` • +${leftMarginChars} Spasi` : ""}
           </span>
@@ -219,7 +219,7 @@ export const ShiftReportPreviewModal: React.FC<ShiftReportPreviewModalProps> = (
               type="button"
               disabled={printing}
               onClick={handlePrintAgain}
-              className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-900 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+              className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-900 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer disabled:control-muted"
             >
               <Printer className="w-4 h-4" />
               <span>{printing ? "Mencetak..." : "Cetak Struk"}</span>
@@ -227,7 +227,7 @@ export const ShiftReportPreviewModal: React.FC<ShiftReportPreviewModalProps> = (
             <button
               type="button"
               onClick={onClose}
-              className="py-2.5 px-5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-extrabold shadow-sm transition-colors cursor-pointer"
+              className="py-2.5 px-5 bg-action hover:bg-action-hover text-white rounded-xl text-xs font-extrabold shadow-sm transition-colors cursor-pointer"
             >
               Tutup (Esc)
             </button>

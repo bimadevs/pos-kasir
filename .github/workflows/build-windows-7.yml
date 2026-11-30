@@ -12,7 +12,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  readability:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          POS_WIN7_BUILD: '1'
+      - name: Check the register and shift dialogs in Chromium 109
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            https://playwright.azureedge.net/builds/chromium/1041/chromium-linux.zip \
+            --output "$RUNNER_TEMP/chromium-109.zip"
+          echo "1ec3528cecff35bd20184dc7fd07deb794624023607388b0ea8fda696730805d  $RUNNER_TEMP/chromium-109.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/chromium-109.zip" -d "$RUNNER_TEMP/chromium-109"
+          POS_CHROMIUM_PATH="$RUNNER_TEMP/chromium-109/chrome-linux/chrome" pnpm test:readability
+
   build:
+    needs: readability
     runs-on: windows-latest
     timeout-minutes: 45
     strategy:

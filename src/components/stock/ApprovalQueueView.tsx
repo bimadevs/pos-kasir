@@ -395,14 +395,14 @@ export const ApprovalQueueView: React.FC<ApprovalQueueViewProps> = ({
                   type="button"
                   onClick={closeModal}
                   disabled={actionLoading}
-                  className="h-10 px-4 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-xs font-bold text-zinc-700 cursor-pointer transition-colors disabled:opacity-50"
+                  className="h-10 px-4 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 text-xs font-bold text-zinc-700 cursor-pointer transition-colors disabled:control-muted"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={actionLoading || !isValidAdminPin(adminPin)}
-                  className={`h-10 px-5 rounded-xl text-white text-xs font-bold shadow-xs cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                  className={`h-10 px-5 rounded-xl text-white text-xs font-bold shadow-xs cursor-pointer transition-colors disabled:control-muted ${
                     modalAction === "APPROVE"
                       ? "bg-action hover:bg-action-hover active:bg-action-pressed"
                       : "bg-rose-600 hover:bg-rose-700 active:bg-rose-800"

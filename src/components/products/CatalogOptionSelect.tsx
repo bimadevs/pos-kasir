@@ -103,7 +103,7 @@ export const CatalogOptionSelect: React.FC<CatalogOptionSelectProps> = ({
               onClick={commitDraft}
               title="Pakai nilai ini"
               aria-label={`Simpan ${label.toLowerCase()} baru`}
-              className="h-10 w-10 rounded-xl bg-action hover:bg-action-hover text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:bg-zinc-200 disabled:text-zinc-500 disabled:cursor-not-allowed"
+              className="h-10 w-10 rounded-xl bg-action hover:bg-action-hover text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:control-muted"
             >
               <Check className="w-4 h-4" />
             </button>

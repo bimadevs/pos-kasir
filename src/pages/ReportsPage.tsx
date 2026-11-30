@@ -273,7 +273,7 @@ export const ReportsPage: React.FC = () => {
             type="button"
             onClick={() => void handleExportExcel()}
             disabled={!report || loading}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-800 text-xs font-bold shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-50 active:bg-zinc-100 active:scale-[0.98] text-zinc-800 text-xs font-bold shadow-2xs transition-colors cursor-pointer disabled:control-muted"
             title="Ekspor Laporan Penjualan 2-Sheet (Ringkasan & Rincian) ke format Excel (.xlsx)"
           >
             <Download className="w-4 h-4 text-emerald-600" />

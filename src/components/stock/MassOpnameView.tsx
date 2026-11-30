@@ -545,7 +545,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
               <button
                 type="submit"
                 disabled={creatingSession || !newSessionName.trim()}
-                className="h-11 px-6 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:bg-zinc-200 disabled:text-zinc-500 disabled:cursor-not-allowed"
+                className="h-11 px-6 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-sm font-bold shadow-xs transition-colors cursor-pointer disabled:control-muted"
               >
                 {creatingSession ? "Memulai sesi..." : "Mulai Sesi Opname"}
               </button>
@@ -814,7 +814,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
             <button
               type="submit"
               disabled={scanning || !scanInput.trim()}
-              className="h-10 px-5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:bg-zinc-200 disabled:text-zinc-500 disabled:cursor-not-allowed"
+              className="h-10 px-5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:control-muted"
             >
               {scanning ? "Mencatat..." : "Catat"}
             </button>
@@ -1012,7 +1012,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
                 type="button"
                 onClick={() => void handleConfirmCancelSession()}
                 disabled={canceling}
-                className="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50"
+                className="h-10 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs cursor-pointer disabled:control-muted"
               >
                 {canceling ? "Membatalkan..." : "Ya, Batalkan Sesi"}
               </button>
@@ -1128,7 +1128,7 @@ export const MassOpnameView: React.FC<MassOpnameViewProps> = ({
                 <button
                   type="submit"
                   disabled={committing || !isValidAdminPin(adminPin)}
-                  className="h-10 px-5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed text-white text-xs font-bold transition-colors cursor-pointer shadow-xs disabled:bg-zinc-200 disabled:text-zinc-500 disabled:cursor-not-allowed"
+                  className="h-10 px-5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed text-white text-xs font-bold transition-colors cursor-pointer shadow-xs disabled:control-muted"
                 >
                   {committing ? "Menerapkan..." : "Terapkan Stok"}
                 </button>

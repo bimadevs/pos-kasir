@@ -121,7 +121,7 @@ export const ShiftCloseModal: React.FC<ShiftCloseModalProps> = ({
         className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-zinc-200/90 overflow-hidden flex flex-col"
       >
         {/* Header */}
-        <div className="px-6 py-5 bg-gradient-to-r from-zinc-800 via-zinc-900 to-black text-white flex items-center justify-between">
+        <div className="px-6 py-5 bg-zinc-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center shadow-inner">
               <Banknote className="w-5 h-5 text-zinc-300" />
@@ -130,7 +130,7 @@ export const ShiftCloseModal: React.FC<ShiftCloseModalProps> = ({
               <h2 className="text-lg font-extrabold tracking-tight">
                 Tutup Shift Kasir (Z-Report)
               </h2>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-zinc-200">
                 Rekap kas fisik laci (Blind Close) &amp; cetak laporan penutupan
               </p>
             </div>
@@ -139,7 +139,7 @@ export const ShiftCloseModal: React.FC<ShiftCloseModalProps> = ({
             type="button"
             onClick={handleDismiss}
             aria-label="Tutup dialog"
-            className="text-zinc-400 hover:text-white p-1.5 rounded-lg transition-colors cursor-pointer"
+            className="text-zinc-200 hover:text-white p-1.5 rounded-lg transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -193,10 +193,10 @@ export const ShiftCloseModal: React.FC<ShiftCloseModalProps> = ({
                   <span
                     className={`font-mono font-extrabold text-sm ${
                       (closedResult.shift.cash_discrepancy ?? 0) === 0
-                        ? "text-emerald-600"
+                        ? "text-emerald-800"
                         : (closedResult.shift.cash_discrepancy ?? 0) > 0
                         ? "text-blue-600"
-                        : "text-rose-600"
+                        : "text-rose-800"
                     }`}
                   >
                     {formatRupiah(closedResult.shift.cash_discrepancy ?? 0)}
@@ -252,7 +252,7 @@ export const ShiftCloseModal: React.FC<ShiftCloseModalProps> = ({
                 Total Uang Fisik di Laci Tunai
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400 font-bold text-sm">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-ink-muted font-bold text-sm">
                   Rp
                 </div>
                 <input
@@ -268,7 +268,7 @@ export const ShiftCloseModal: React.FC<ShiftCloseModalProps> = ({
                       void handleCloseShift();
                     }
                   }}
-                  className="w-full pl-11 pr-4 py-3 bg-zinc-50 border border-zinc-300 rounded-xl text-xl font-mono font-extrabold text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent transition-colors shadow-inner"
+                  className="w-full pl-11 pr-4 py-3 bg-zinc-50 border border-zinc-300 rounded-xl text-xl font-mono font-extrabold text-zinc-900 tabular-nums focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent transition-colors shadow-inner"
                   placeholder="0"
                 />
               </div>
@@ -276,14 +276,14 @@ export const ShiftCloseModal: React.FC<ShiftCloseModalProps> = ({
 
             <div>
               <label className="block text-xs font-bold text-zinc-600 mb-1.5">
-                Catatan Penutupan Shift <span className="text-zinc-400 font-normal">(Opsional)</span>
+                Catatan Penutupan Shift <span className="text-ink-muted font-normal">(Opsional)</span>
               </label>
               <input
                 type="text"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Contoh: Tutup shift lancar, uang koin sisa 500 lengkap"
-                className="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-300 rounded-xl text-xs text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent transition-colors"
+                className="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-300 rounded-xl text-sm text-zinc-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent transition-colors"
               />
             </div>
 
@@ -298,7 +298,7 @@ export const ShiftCloseModal: React.FC<ShiftCloseModalProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex-1 py-3 px-4 bg-zinc-900 hover:bg-black text-white font-extrabold text-xs rounded-xl shadow-md transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="flex-1 py-3 px-4 bg-zinc-900 hover:bg-black text-white font-extrabold text-xs rounded-xl shadow-md transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:control-muted"
               >
                 {submitting ? (
                   <span>Menutup Shift...</span>

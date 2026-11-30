@@ -150,7 +150,7 @@ export const HeldBillsModal: React.FC<HeldBillsModalProps> = ({
               <button
                 type="submit"
                 disabled={submitting || currentCart.length === 0}
-                className="px-5 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-xs font-bold transition-colors cursor-pointer shadow-xs disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+                className="px-5 py-2.5 rounded-xl bg-action hover:bg-action-hover active:bg-action-pressed active:scale-[0.98] text-white text-xs font-bold transition-colors cursor-pointer shadow-xs disabled:control-muted disabled:active:scale-100"
               >
                 {submitting ? "Menyimpan..." : "Tahan transaksi (Enter)"}
               </button>
@@ -164,7 +164,7 @@ export const HeldBillsModal: React.FC<HeldBillsModalProps> = ({
                 type="button"
                 disabled={recalling}
                 onClick={() => void onRecallBill(pendingRecallId)}
-                className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-teal-500"
+                className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-bold text-white disabled:control-muted focus-visible:ring-2 focus-visible:ring-teal-500"
               >
                 {recalling ? "Memeriksa pesanan…" : "Periksa ulang transaksi"}
               </button>
