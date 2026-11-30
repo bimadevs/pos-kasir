@@ -4501,7 +4501,10 @@ impl CoreService {
             .optional()?;
 
         let now = Self::now_iso();
-        let is_increment = req.count_mode.trim().to_uppercase() == "INCREMENT";
+        let is_increment = matches!(
+            req.count_mode.trim().to_uppercase().as_str(),
+            "ADD" | "INCREMENT"
+        );
 
         let result_item = if let Some((item_id, item_phys_count, item_sys_stock, item_cost)) =
             existing_item
@@ -5603,28 +5606,39 @@ mod tests {
         );
         assert!(dup.is_err());
 
-        // 3. Scan produk dengan mode REPLACE (hitung fisik = 15)
-        let scan1 = service
-            .record_opname_scan(
-                &admin,
-                &RecordOpnameScanRequest {
-                    session_id: session.id.clone(),
-                    product_identifier: "8990001112223".to_string(),
-                    count_mode: "REPLACE".to_string(),
-                    quantity: 15,
-                },
-            )
-            .unwrap();
-        assert_eq!(scan1.physical_count, 15);
-        assert_eq!(scan1.system_stock_snapshot, 20);
-        assert_eq!(scan1.discrepancy, -5);
+        // 3. Tiga scan barcode yang sama menambah hitungan pada satu baris.
+        let mut scan_request = RecordOpnameScanRequest {
+            session_id: session.id.clone(),
+            product_identifier: "8990001112223".to_string(),
+            count_mode: "ADD".to_string(),
+            quantity: 1,
+        };
+        let first_scan = service.record_opname_scan(&admin, &scan_request).unwrap();
+        assert_eq!(first_scan.physical_count, 1);
+        for expected_count in [2, 3] {
+            let scan = service.record_opname_scan(&admin, &scan_request).unwrap();
+            assert_eq!(scan.id, first_scan.id);
+            assert_eq!(scan.physical_count, expected_count);
+        }
+
+        scan_request.count_mode = "INCREMENT".to_string();
+        let legacy_scan = service.record_opname_scan(&admin, &scan_request).unwrap();
+        assert_eq!(legacy_scan.physical_count, 4);
+
+        scan_request.count_mode = "REPLACE".to_string();
+        scan_request.quantity = 15;
+        let replacement = service.record_opname_scan(&admin, &scan_request).unwrap();
+        assert_eq!(replacement.id, first_scan.id);
+        assert_eq!(replacement.physical_count, 15);
+        assert_eq!(replacement.system_stock_snapshot, 20);
+        assert_eq!(replacement.discrepancy, -5);
 
         // 4. Update manual kuantitas fisik menjadi 18
         let updated = service
             .update_opname_item_qty(
                 &admin,
                 &UpdateOpnameItemQtyRequest {
-                    item_id: scan1.id.clone(),
+                    item_id: replacement.id,
                     physical_count: 18,
                 },
             )
