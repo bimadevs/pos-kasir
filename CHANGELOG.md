@@ -3,6 +3,18 @@
 Seluruh perubahan penting pada aplikasi **Mudita Mart** didokumentasikan di file ini.
 Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/), dan proyek ini mematuhi disiplin **Semantic Versioning (`MAJOR.MINOR.PATCH`) Lockstep** di seluruh manifest (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`) serta tampilan UI (`src/version.ts`).
 
+## [2.6.1] - 2026-12-01
+
+### Fixed
+
+- Judul dialog buka dan tutup shift, mutasi kas, dan pratinjau laporan tetap terlihat pada WebView2 109 di Windows 7. Peredup latar dialog kembali berfungsi.
+- Label, nominal kas, petunjuk input, dan tombol nonaktif memakai warna dengan kontras lebih tinggi.
+- Pemindaian barcode barang yang sama saat opname menambah hitungan pada barang tersebut.
+
+### Changed
+
+- Build pilot Windows 7 menguji keterbacaan layar kasir pada Chromium 109 sebelum mengemas installer x86 dan x64.
+
 ## [2.6.0] - 2026-11-30
 
 ### Added
